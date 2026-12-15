@@ -34,6 +34,7 @@ export interface SkillSummary {
   id: number
   name: string
   description: string
+  tags: string[]
   category: Category
   author: UserPublic | null
   risk_level: RiskLevel
@@ -112,7 +113,17 @@ export interface SkillDraft {
   token_usage?: number
 }
 
+export interface SimilarSkillSuggestion {
+  id: number
+  name: string
+  description: string
+  steps: SkillStep[]
+  score: number
+  reason: string
+}
+
 export interface GenerateSkillResponse {
+  similar_skills: SimilarSkillSuggestion[]
   draft: SkillDraft
   saved_skill: SkillDetail | null
 }
