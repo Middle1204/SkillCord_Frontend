@@ -9,12 +9,15 @@ import type {
   Review,
   ReviewComment,
   SkillDetail,
+  SkillStep,
   SkillSummary,
   UserProfile,
 } from '@/types/api'
 
 export const authApi = {
   getMe: () => apiClient.get<UserProfile>('/api/auth/me/'),
+  updateMe: (payload: { nickname?: string; bio?: string; preferred_tags?: string[] }) =>
+    apiClient.patch<UserProfile>('/api/auth/me/', payload),
   getUserProfile: (username: string) => apiClient.get<UserProfile>(`/api/users/${username}/`),
   toggleFollow: (username: string) =>
     apiClient.post<{ username: string; is_following: boolean; followers_count: number }>(
@@ -22,11 +25,25 @@ export const authApi = {
     ),
 }
 
+export interface SkillPayload {
+  category_id: number
+  name: string
+  description: string
+  tags?: string[]
+  steps: SkillStep[]
+  source_type?: 'collected' | 'ai_generated'
+  source_url?: string | null
+}
+
 export const skillApi = {
   getCategories: () => apiClient.get<Category[]>('/api/categories/'),
   getSkills: (params?: Record<string, string | number | boolean>) =>
     apiClient.get<PaginatedResponse<SkillSummary>>('/api/skills/', { params }),
   getSkillDetail: (id: number) => apiClient.get<SkillDetail>(`/api/skills/${id}/`),
+  createSkill: (payload: SkillPayload) => apiClient.post<SkillDetail>('/api/skills/', payload),
+  updateSkill: (id: number, payload: Partial<SkillPayload>) =>
+    apiClient.patch<SkillDetail>(`/api/skills/${id}/`, payload),
+  deleteSkill: (id: number) => apiClient.delete(`/api/skills/${id}/`),
   toggleLike: (id: number) =>
     apiClient.post<{ skill_id: number; is_liked: boolean }>(`/api/skills/${id}/like/`),
   toggleBookmark: (id: number) =>
@@ -42,6 +59,7 @@ export const botApi = {
     bot_token?: string
     is_active?: boolean
   }) => apiClient.post<BotInfo>('/api/bots/me/', payload),
+  deleteMyBot: () => apiClient.delete('/api/bots/me/'),
   installSkill: (skillId: number) =>
     apiClient.post<BotInstalledSkill>('/api/bots/me/skills/', { skill_id: skillId }),
   updateInstalledSkill: (installationId: number, payload: { is_enabled?: boolean }) =>
@@ -55,10 +73,20 @@ export const communityApi = {
     apiClient.get<PaginatedResponse<Review>>(`/api/skills/${skillId}/reviews/`),
   createReview: (skillId: number, payload: { title: string; content: string; rating: number }) =>
     apiClient.post<Review>(`/api/skills/${skillId}/reviews/`, payload),
+  updateReview: (
+    reviewId: number,
+    payload: { title?: string; content?: string; rating?: number },
+  ) => apiClient.patch<Review>(`/api/reviews/${reviewId}/`, payload),
+  deleteReview: (reviewId: number) => apiClient.delete(`/api/reviews/${reviewId}/`),
+  toggleReviewLike: (reviewId: number) =>
+    apiClient.post<{ review_id: number; is_liked: boolean; likes_count: number }>(
+      `/api/reviews/${reviewId}/like/`,
+    ),
   getComments: (reviewId: number) =>
     apiClient.get<PaginatedResponse<ReviewComment>>(`/api/reviews/${reviewId}/comments/`),
   createComment: (reviewId: number, content: string) =>
     apiClient.post<ReviewComment>(`/api/reviews/${reviewId}/comments/`, { content }),
+  deleteComment: (commentId: number) => apiClient.delete(`/api/comments/${commentId}/`),
 }
 
 export const agentApi = {

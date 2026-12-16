@@ -47,12 +47,18 @@ export const useBotStore = defineStore('bot', () => {
     await fetchMyBot()
   }
 
+  async function deleteBot() {
+    await botApi.deleteMyBot()
+    myBot.value = null
+  }
+
   return {
     myBot,
     loading,
     installedSkills,
     fetchMyBot,
     saveBot,
+    deleteBot,
     installSkill,
     toggleSkill,
     removeSkill,

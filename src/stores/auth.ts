@@ -15,6 +15,7 @@ interface LoginPayload {
 interface SignUpPayload extends LoginPayload {
   password2: string
   nickname?: string
+  preferred_tags?: string[]
 }
 
 export const useAuthStore = defineStore(
@@ -59,6 +60,7 @@ export const useAuthStore = defineStore(
         password1: payload.password,
         password2: payload.password2,
         nickname: payload.nickname ?? '',
+        preferred_tags: payload.preferred_tags ?? [],
       })
       await logIn({ username: payload.username, password: payload.password })
     }
