@@ -230,6 +230,10 @@ async function installSavedSkill() {
   margin: 4px 0 0;
   font-size: 0.85rem;
 }
+.similar-row .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .draft-head {
   display: flex;
   justify-content: space-between;

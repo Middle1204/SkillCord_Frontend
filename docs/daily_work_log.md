@@ -23,6 +23,16 @@
 - `LogInView.vue` · `SignUpView.vue`: 관심 분야(`preferred_tags`) 선택 가입, 상호 전환 링크, `redirect` 복귀
 - 검증: `npm.cmd run build` (`vue-tsc --noEmit && vite build`) **136 modules 통과**
 
+### 3. `dev` 머지 후 실제 서버 · 브라우저 통합 E2E 테스트
+- `backend` (`d9ad17e`) · `frontend` (`182bd25`) `dev` 브랜치 머지 및 `origin/dev` Push
+- 백엔드 통합 테스트 `manage.py test` (13/13) + `pytest` (38/38) 재검증 통과
+- **실제 Django + Vite 서버 연동 브라우저 테스트 통과** (HTTP 4xx/5xx 에러 0건):
+  - `/` 홈(카테고리 5종, 실행가능/인기 Skill), `/skills` 820건 탐색 및 `"강퇴"` 검색(6건), `/skills/134` 상세/단계/리뷰 확인
+  - `/recommend` 문답 추천(고위험 제외 6건), `/signup` 회원가입(`preferred_tags` 연동) 및 개인화 추천 확인
+  - `/my-bot` `Fernet` 토큰 등록 및 마스킹(`MTIz...****EN99`) 확인
+  - `/agent/create` AI 생성 및 `similar_skills` 표시 → 고위험 확인 모달 후 내 봇 장착 → `/my-bot` Dry-Run 시뮬레이션 모달 확인
+- UI 미세 보완: `AgentBuilderView.vue` 유사 Skill 행 `"보기"` 버튼 줄바꿈 방지(`white-space: nowrap; flex-shrink: 0`) 적용 후 재빌드 통과
+
 ---
 
 ## 2026-12-16 (수) — npm 환경 세팅 · 백엔드 API 계약 동기화 (`feat/fe-setup-api-integration`)
