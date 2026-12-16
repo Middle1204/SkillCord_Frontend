@@ -5,19 +5,25 @@
       <nav class="nav-links">
         <RouterLink to="/skills">Skill 마켓</RouterLink>
         <RouterLink to="/recommend">맞춤 추천</RouterLink>
-        <RouterLink v-if="authStore.isLogin" to="/agent/create">AI 생성기</RouterLink>
-        <RouterLink v-if="authStore.isLogin" to="/my-bot">내 봇</RouterLink>
+        <RouterLink to="/agent/create">AI 생성기</RouterLink>
+        <RouterLink to="/my-bot">내 봇</RouterLink>
       </nav>
       <div class="nav-auth">
         <template v-if="authStore.isLogin">
-          <RouterLink v-if="authStore.user" :to="`/profile/${authStore.user.username}`">
+          <RouterLink
+            v-if="authStore.user"
+            :to="`/profile/${authStore.user.username}`"
+            class="profile-link"
+          >
             {{ authStore.user.nickname || authStore.user.username }}
           </RouterLink>
-          <button type="button" class="btn-outline" @click="handleLogout">로그아웃</button>
+          <button type="button" class="btn btn-outline btn-sm" @click="handleLogout">
+            로그아웃
+          </button>
         </template>
         <template v-else>
           <RouterLink to="/login">로그인</RouterLink>
-          <RouterLink to="/signup" class="btn-primary">회원가입</RouterLink>
+          <RouterLink to="/signup" class="btn btn-primary btn-sm">회원가입</RouterLink>
         </template>
       </div>
     </div>
@@ -39,49 +45,49 @@ async function handleLogout() {
 
 <style scoped>
 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
 }
 .nav-inner {
-  max-width: 1120px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 12px 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 }
 .brand {
   font-weight: 800;
-  font-size: 1.2rem;
-  color: #4f46e5;
+  font-size: 1.25rem;
+  color: var(--primary);
   text-decoration: none;
+  letter-spacing: -0.02em;
 }
 .nav-links,
 .nav-auth {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
-a {
-  color: #334155;
+.nav-links a,
+.profile-link,
+.nav-auth > a:not(.btn) {
+  color: var(--text-muted);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 0.95rem;
 }
-a.router-link-active {
-  color: #4f46e5;
+.nav-links a.router-link-active,
+.profile-link.router-link-active {
+  color: var(--primary);
 }
-.btn-primary {
-  background: #4f46e5;
-  color: #fff;
+.btn-sm {
   padding: 6px 12px;
-  border-radius: 6px;
-}
-.btn-outline {
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  padding: 5px 10px;
-  border-radius: 6px;
-  cursor: pointer;
+  font-size: 0.88rem;
 }
 </style>

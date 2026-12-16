@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-17 (목) — 프론트엔드 9개 뷰 전체 구현 · 공통 UI · 빌드 검증 (`feat/fe-pages-implementation`)
+
+### 1. 구현 계획 문서화 & 공통 모듈
+- `docs/frontend_implementation_plan.md` 작성 (구현 순서, API 매핑, 보안 UX 원칙)
+- `src/utils/skillFormat.ts`: 820건 데이터의 `\n#태그` 분리 파서 및 날짜 포맷터 구현
+- `src/utils/botInstall.ts`: 공용 내 봇 Skill 장착 헬퍼 (미로그인 리다이렉트, `high` 위험도 확인, 봇 미등록 안내)
+- `src/assets/main.css` & `src/components/StepPipeline.vue`, `SkillCard.vue`, `Navbar.vue` 고도화
+
+### 2. 9개 페이지 구현 완료
+- `HomeView.vue`: 히어로, 로그인 시 내 봇 요약 · 개인화 추천, 카테고리 칩, 실행가능/인기 TOP 6
+- `SkillExploreView.vue`: 키워드·한글 `#태그` 검색, 카테고리·위험도·실행가능 필터, 정렬, 페이지네이션
+- `SkillDetailView.vue`: 원문/태그/출처/작성자 링크, `StepPipeline`, 좋아요/북마크/장착, **리뷰 수정·삭제·좋아요**, **댓글 CRUD**, **유사 Skill 추천**
+- `MyBotView.vue`: 내 봇 설정(Write-Only 토큰 마스킹)/삭제, 장착 Skill 보드, **Dry-Run 시뮬레이션 모달**
+- `AgentBuilderView.vue`: 예시 프롬프트, `similar_skills`("비슷한 Skill이 이미 있어요"), 파이프라인 시각화 + JSON 토글, 즉시 장착, `429`/`error_code` 안내
+- `RecommendView.vue`: 문답 기반 추천(카테고리 다중 선택 칩) + 개인화 추천 2탭, 원클릭 장착
+- `ProfileView.vue`: 팔로우 토글, 본인 프로필 수정(`nickname`, `bio`, `preferred_tags`), 제작 Skill 목록
+- `LogInView.vue` · `SignUpView.vue`: 관심 분야(`preferred_tags`) 선택 가입, 상호 전환 링크, `redirect` 복귀
+- 검증: `npm.cmd run build` (`vue-tsc --noEmit && vite build`) **136 modules 통과**
+
+---
+
 ## 2026-12-16 (수) — npm 환경 세팅 · 백엔드 API 계약 동기화 (`feat/fe-setup-api-integration`)
 
 ### 1. 개발 환경 & 브랜치 세팅

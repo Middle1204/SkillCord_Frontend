@@ -1,87 +1,218 @@
 <template>
-  <section class="page">
-    <h1>Skill 마켓 탐색</h1>
-    <form class="filter-bar" @submit.prevent="fetchSkills">
-      <input v-model="keyword" type="text" placeholder="Skill 이름·설명 검색" />
-      <select v-model="selectedCategory">
-        <option value="">전체 카테고리</option>
-        <option v-for="cat in categories" :key="cat.id" :value="cat.slug">{{ cat.name }}</option>
-      </select>
-      <select v-model="ordering">
-        <option value="-created_at">최신순</option>
-        <option value="-use_count">장착순</option>
-        <option value="-avg_rating">평점순</option>
-      </select>
-      <button type="submit">검색</button>
+  <section>
+    <div class="page-header">
+      <div>
+        <h1>Skill 마켓 탐색</h1>
+        <p class="muted">총 {{ totalCount }}개의 공개 및 AI 생성 Skill을 검색할 수 있습니다.</p>
+      </div>
+      <RouterLink to="/agent/create" class="btn btn-primary">+ AI로 새 Skill 만들기</RouterLink>
+    </div>
+
+    <form class="card filter-panel" @submit.prevent="applyFilters">
+      <div class="filter-row">
+        <input
+          v-model.trim="keyword"
+          type="text"
+          placeholder="Skill 이름, 설명, 한글 #태그 검색 (예: 강퇴, 환영, role)"
+        />
+        <select v-model="selectedCategory">
+          <option value="">전체 카테고리</option>
+          <option v-for="cat in categories" :key="cat.id" :value="cat.slug">
+            {{ cat.name }}
+          </option>
+        </select>
+        <select v-model="selectedRisk">
+          <option value="">전체 위험도</option>
+          <option value="low">안전 (low)</option>
+          <option value="medium">중간 (medium)</option>
+          <option value="high">고위험 (high)</option>
+        </select>
+        <select v-model="ordering">
+          <option value="-created_at">최신순</option>
+          <option value="-use_count">장착순</option>
+          <option value="-avg_rating">평점순</option>
+          <option value="-view_count">조회순</option>
+        </select>
+      </div>
+      <div class="filter-bottom">
+        <label class="inline-check">
+          <input v-model="executableOnly" type="checkbox" />
+          Discord 즉시 실행 가능한 Skill만 보기
+        </label>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-outline" @click="resetFilters">초기화</button>
+          <button type="submit" class="btn btn-primary">검색 적용</button>
+        </div>
+      </div>
     </form>
 
-    <p v-if="loading">불러오는 중...</p>
-    <div v-else class="grid">
-      <SkillCard v-for="skill in skills" :key="skill.id" :skill="skill" />
-    </div>
+    <div v-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
+    <p v-else-if="loading" class="muted">Skill 카탈로그를 불러오는 중...</p>
+    <div v-else-if="!skills.length" class="empty-box">조건에 맞는 Skill이 없습니다.</div>
+    <template v-else>
+      <div class="skill-grid">
+        <SkillCard v-for="skill in skills" :key="skill.id" :skill="skill" />
+      </div>
+
+      <div class="pagination">
+        <button
+          type="button"
+          class="btn btn-outline"
+          :disabled="!hasPrev"
+          @click="goToPage(page - 1)"
+        >
+          ← 이전
+        </button>
+        <span class="page-info">Page {{ page }} / {{ totalPages }}</span>
+        <button
+          type="button"
+          class="btn btn-outline"
+          :disabled="!hasNext"
+          @click="goToPage(page + 1)"
+        >
+          다음 →
+        </button>
+      </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { skillApi } from '@/api/endpoints'
 import SkillCard from '@/components/SkillCard.vue'
 import type { Category, SkillSummary } from '@/types/api'
 
+const PAGE_SIZE = 12
+const route = useRoute()
+
 const skills = ref<SkillSummary[]>([])
 const categories = ref<Category[]>([])
+const totalCount = ref(0)
+const hasNext = ref(false)
+const hasPrev = ref(false)
+const page = ref(1)
+const loading = ref(false)
+const errorMsg = ref('')
+
 const keyword = ref('')
 const selectedCategory = ref('')
+const selectedRisk = ref('')
 const ordering = ref('-created_at')
-const loading = ref(false)
+const executableOnly = ref(false)
 
-async function fetchSkills() {
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_SIZE)))
+
+async function fetchSkills(targetPage = 1) {
   loading.value = true
+  errorMsg.value = ''
+  page.value = targetPage
   try {
-    const params: Record<string, string> = { ordering: ordering.value }
+    const params: Record<string, string | number | boolean> = {
+      ordering: ordering.value,
+      page: targetPage,
+    }
     if (keyword.value) params.q = keyword.value
     if (selectedCategory.value) params.category = selectedCategory.value
+    if (selectedRisk.value) params.risk_level = selectedRisk.value
+    if (executableOnly.value) params.is_executable = true
+
     const { data } = await skillApi.getSkills(params)
     skills.value = data.results
+    totalCount.value = data.count
+    hasNext.value = Boolean(data.next)
+    hasPrev.value = Boolean(data.previous)
+  } catch {
+    errorMsg.value = 'Skill 목록을 불러오는 중 오류가 발생했습니다.'
   } finally {
     loading.value = false
   }
 }
 
+function applyFilters() {
+  fetchSkills(1)
+}
+
+function resetFilters() {
+  keyword.value = ''
+  selectedCategory.value = ''
+  selectedRisk.value = ''
+  ordering.value = '-created_at'
+  executableOnly.value = false
+  fetchSkills(1)
+}
+
+function goToPage(nextPage: number) {
+  fetchSkills(nextPage)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 onMounted(async () => {
+  if (typeof route.query.category === 'string') {
+    selectedCategory.value = route.query.category
+  }
+  if (route.query.is_executable === 'true') {
+    executableOnly.value = true
+  }
+
   try {
     const { data } = await skillApi.getCategories()
     categories.value = data
   } catch {
     categories.value = []
   }
-  await fetchSkills()
+  await fetchSkills(1)
 })
 </script>
 
 <style scoped>
-.filter-bar {
+.filter-panel {
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 10px;
+}
+.filter-bottom {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.inline-check {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin: 16px 0 24px;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
-input,
-select,
-button {
-  padding: 8px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+.inline-check input {
+  width: auto;
 }
-button {
-  background: #4f46e5;
-  color: #fff;
-  border-color: #4f46e5;
-  cursor: pointer;
+.filter-actions {
+  display: flex;
+  gap: 8px;
 }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   gap: 16px;
+  margin-top: 28px;
+}
+.page-info {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+@media (max-width: 820px) {
+  .filter-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
