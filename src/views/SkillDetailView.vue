@@ -55,8 +55,24 @@
       </div>
     </div>
 
+    <RecommendedNextPanel />
+
     <div class="card reviews-box">
       <h2>커뮤니티 리뷰 ({{ reviews.length }})</h2>
+
+      <div
+        v-if="reviewSummary && reviewSummary.source !== 'none' && reviewSummary.summary"
+        class="review-summary-card"
+      >
+        <div class="summary-head">
+          <span class="summary-badge">
+            {{ reviewSummary.source === 'llm' ? '✨ AI 리뷰 요약' : '📊 규칙 기반 리뷰 요약' }}
+          </span>
+          <span class="muted">최근 리뷰 {{ reviewSummary.review_count }}건 기준</span>
+        </div>
+        <p class="summary-text">{{ reviewSummary.summary }}</p>
+        <p v-if="reviewSummary.warning" class="summary-warning">{{ reviewSummary.warning }}</p>
+      </div>
 
       <form v-if="authStore.isLogin && !myExistingReview" class="review-form" @submit.prevent="submitReview">
         <div class="review-form-head">
@@ -181,10 +197,17 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { communityApi, skillApi } from '@/api/endpoints'
 import RiskBadge from '@/components/RiskBadge.vue'
+import RecommendedNextPanel from '@/components/RecommendedNextPanel.vue'
 import SkillCard from '@/components/SkillCard.vue'
 import StepPipeline from '@/components/StepPipeline.vue'
 import { useAuthStore } from '@/stores/auth'
-import type { RecommendationItem, Review, ReviewComment, SkillDetail } from '@/types/api'
+import type {
+  RecommendationItem,
+  Review,
+  ReviewComment,
+  ReviewSummary,
+  SkillDetail,
+} from '@/types/api'
 import { installSkillToMyBot } from '@/utils/botInstall'
 import { formatDate, parseSkillDescription } from '@/utils/skillFormat'
 
@@ -194,6 +217,7 @@ const authStore = useAuthStore()
 
 const skill = ref<SkillDetail | null>(null)
 const reviews = ref<Review[]>([])
+const reviewSummary = ref<ReviewSummary | null>(null)
 const similarSkills = ref<RecommendationItem[]>([])
 const loading = ref(false)
 const errorMsg = ref('')
@@ -223,9 +247,10 @@ async function loadData() {
   loading.value = true
   errorMsg.value = ''
   try {
-    const [skillRes, reviewRes, similarRes] = await Promise.allSettled([
+    const [skillRes, reviewRes, summaryRes, similarRes] = await Promise.allSettled([
       skillApi.getSkillDetail(skillId.value),
       communityApi.getReviews(skillId.value),
+      skillApi.getReviewSummary(skillId.value),
       skillApi.getSimilar(skillId.value),
     ])
 
@@ -235,6 +260,7 @@ async function loadData() {
     }
     skill.value = skillRes.value.data
     if (reviewRes.status === 'fulfilled') reviews.value = reviewRes.value.data.results
+    reviewSummary.value = summaryRes.status === 'fulfilled' ? summaryRes.value.data : null
     if (similarRes.status === 'fulfilled') similarSkills.value = similarRes.value.data
   } finally {
     loading.value = false
@@ -396,6 +422,37 @@ onMounted(loadData)
 }
 .steps-section h3 {
   margin: 0 0 12px;
+}
+.review-summary-card {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+}
+.summary-badge {
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.summary-text {
+  margin: 0;
+  font-size: 0.94rem;
+}
+.summary-warning {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: #b45309;
 }
 .review-form {
   display: flex;

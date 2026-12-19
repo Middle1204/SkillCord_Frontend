@@ -8,8 +8,27 @@
       <RouterLink to="/agent/create" class="btn btn-primary">+ AI로 새 Skill 만들기</RouterLink>
     </div>
 
+    <div class="mode-tabs">
+      <button
+        type="button"
+        class="mode-tab"
+        :class="{ active: searchMode === 'catalog' }"
+        @click="switchMode('catalog')"
+      >
+        카탈로그 · 태그 필터
+      </button>
+      <button
+        type="button"
+        class="mode-tab"
+        :class="{ active: searchMode === 'hub' }"
+        @click="switchMode('hub')"
+      >
+        ✨ AI 자연어 허브 검색
+      </button>
+    </div>
+
     <form class="card filter-panel" @submit.prevent="applyFilters">
-      <div class="filter-row">
+      <div v-if="searchMode === 'catalog'" class="filter-row">
         <input
           v-model.trim="keyword"
           type="text"
@@ -34,7 +53,15 @@
           <option value="-view_count">조회순</option>
         </select>
       </div>
-      <div class="filter-bottom">
+      <div v-else class="hub-search-row">
+        <input
+          v-model.trim="keyword"
+          type="text"
+          placeholder="원하는 기능을 자연어로 입력해 보세요 (예: 신입 오래된 사람 정리하는 거)"
+        />
+        <button type="submit" class="btn btn-primary">자연어 검색</button>
+      </div>
+      <div v-if="searchMode === 'catalog'" class="filter-bottom">
         <label class="inline-check">
           <input v-model="executableOnly" type="checkbox" />
           Discord 즉시 실행 가능한 Skill만 보기
@@ -44,10 +71,38 @@
           <button type="submit" class="btn btn-primary">검색 적용</button>
         </div>
       </div>
+      <div v-else class="hub-hint-row">
+        <span class="muted">로그인 시 이미 내 봇에 장착된 Skill은 자동으로 제외됩니다.</span>
+        <div class="hub-examples">
+          <button
+            v-for="sample in HUB_SAMPLES"
+            :key="sample"
+            type="button"
+            class="sample-chip"
+            @click="runSampleHubSearch(sample)"
+          >
+            {{ sample }}
+          </button>
+        </div>
+      </div>
     </form>
 
     <div v-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
     <p v-else-if="loading" class="muted">Skill 카탈로그를 불러오는 중...</p>
+    <template v-else-if="searchMode === 'hub'">
+      <div v-if="!hubSearched" class="empty-box">
+        찾고 싶은 자동화 기능을 문장으로 입력해 보세요. (상위 10개 유사 Skill을 추천해 드립니다.)
+      </div>
+      <div v-else-if="!hubResults.length" class="empty-box">
+        자연어 조건과 일치하는 미장착 Skill을 찾지 못했습니다. 키워드 필터도 이용해 보세요.
+      </div>
+      <div v-else class="skill-grid">
+        <div v-for="item in hubResults" :key="item.skill.id" class="hub-item">
+          <SkillCard :skill="item.skill" />
+          <p class="hub-reason">{{ item.reason }} · 점수 {{ item.score }}</p>
+        </div>
+      </div>
+    </template>
     <div v-else-if="!skills.length" class="empty-box">조건에 맞는 Skill이 없습니다.</div>
     <template v-else>
       <div class="skill-grid">
@@ -80,14 +135,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { skillApi } from '@/api/endpoints'
+import { recommendApi, skillApi } from '@/api/endpoints'
 import SkillCard from '@/components/SkillCard.vue'
-import type { Category, SkillSummary } from '@/types/api'
+import type { Category, RecommendationItem, SkillSummary } from '@/types/api'
 
 const PAGE_SIZE = 12
+const HUB_SAMPLES = ['신입 환영 메시지', '오래 활동 안 한 멤버 강퇴', '역할 자동 부여']
 const route = useRoute()
 
+const searchMode = ref<'catalog' | 'hub'>('catalog')
 const skills = ref<SkillSummary[]>([])
+const hubResults = ref<RecommendationItem[]>([])
+const hubSearched = ref(false)
 const categories = ref<Category[]>([])
 const totalCount = ref(0)
 const hasNext = ref(false)
@@ -130,8 +189,46 @@ async function fetchSkills(targetPage = 1) {
   }
 }
 
+async function fetchHubSearch() {
+  if (!keyword.value) {
+    hubResults.value = []
+    hubSearched.value = false
+    return
+  }
+  loading.value = true
+  errorMsg.value = ''
+  hubSearched.value = true
+  try {
+    const { data } = await recommendApi.hubSearch(keyword.value)
+    hubResults.value = data
+  } catch {
+    errorMsg.value = 'AI 자연어 허브 검색 중 오류가 발생했습니다.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function switchMode(mode: 'catalog' | 'hub') {
+  searchMode.value = mode
+  errorMsg.value = ''
+  if (mode === 'hub') {
+    if (keyword.value) fetchHubSearch()
+  } else {
+    fetchSkills(1)
+  }
+}
+
+function runSampleHubSearch(sample: string) {
+  keyword.value = sample
+  fetchHubSearch()
+}
+
 function applyFilters() {
-  fetchSkills(1)
+  if (searchMode.value === 'hub') {
+    fetchHubSearch()
+  } else {
+    fetchSkills(1)
+  }
 }
 
 function resetFilters() {
@@ -167,11 +264,65 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mode-tab {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.mode-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
 .filter-panel {
   margin-bottom: 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.hub-search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+.hub-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+.hub-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sample-chip {
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sample-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.hub-reason {
+  margin: 6px 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
 }
 .filter-row {
   display: grid;

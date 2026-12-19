@@ -1,13 +1,16 @@
 import { apiClient } from './client'
 import type {
   BotInfo,
+  BotInstallResponse,
   BotInstalledSkill,
   Category,
   GenerateSkillResponse,
   PaginatedResponse,
+  PublishCheckResponse,
   RecommendationItem,
   Review,
   ReviewComment,
+  ReviewSummary,
   SkillDetail,
   SkillStep,
   SkillSummary,
@@ -49,6 +52,13 @@ export const skillApi = {
   toggleBookmark: (id: number) =>
     apiClient.post<{ skill_id: number; is_bookmarked: boolean }>(`/api/skills/${id}/bookmark/`),
   getSimilar: (id: number) => apiClient.get<RecommendationItem[]>(`/api/skills/${id}/similar/`),
+  getReviewSummary: (id: number) =>
+    apiClient.get<ReviewSummary>(`/api/skills/${id}/review-summary/`),
+  publishCheck: (payload: {
+    steps: SkillStep[]
+    required_tools?: string[]
+    risk_level?: string
+  }) => apiClient.post<PublishCheckResponse>('/api/skills/publish-check/', payload),
 }
 
 export const botApi = {
@@ -60,10 +70,15 @@ export const botApi = {
     is_active?: boolean
   }) => apiClient.post<BotInfo>('/api/bots/me/', payload),
   deleteMyBot: () => apiClient.delete('/api/bots/me/'),
-  installSkill: (skillId: number) =>
-    apiClient.post<BotInstalledSkill>('/api/bots/me/skills/', { skill_id: skillId }),
-  updateInstalledSkill: (installationId: number, payload: { is_enabled?: boolean }) =>
-    apiClient.patch<BotInstalledSkill>(`/api/bots/me/skills/${installationId}/`, payload),
+  installSkill: (skillId: number, customConfig?: Record<string, unknown>) =>
+    apiClient.post<BotInstallResponse>('/api/bots/me/skills/', {
+      skill_id: skillId,
+      ...(customConfig ? { custom_config: customConfig } : {}),
+    }),
+  updateInstalledSkill: (
+    installationId: number,
+    payload: { is_enabled?: boolean; custom_config?: Record<string, unknown> },
+  ) => apiClient.patch<BotInstalledSkill>(`/api/bots/me/skills/${installationId}/`, payload),
   removeInstalledSkill: (installationId: number) =>
     apiClient.delete(`/api/bots/me/skills/${installationId}/`),
 }
@@ -96,6 +111,8 @@ export const agentApi = {
 
 export const recommendApi = {
   getPersonal: () => apiClient.get<RecommendationItem[]>('/api/recommendations/personal/'),
+  hubSearch: (q: string) =>
+    apiClient.get<RecommendationItem[]>('/api/recommendations/hub-search/', { params: { q } }),
   submitSurvey: (payload: {
     purpose: string
     server_size: 'small' | 'medium' | 'large'

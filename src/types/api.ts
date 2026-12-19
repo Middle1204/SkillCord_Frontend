@@ -105,12 +105,19 @@ export interface SkillDraft {
   name: string
   description: string
   category_slug: string
+  tags?: string[]
   steps: SkillStep[]
   required_tools: string[]
   risk_level: RiskLevel
   requires_approval: boolean
   is_executable: boolean
   token_usage?: number
+}
+
+export interface PatternSuggestion {
+  tool_sequence: string[]
+  count: number
+  message: string
 }
 
 export interface SimilarSkillSuggestion {
@@ -125,7 +132,39 @@ export interface SimilarSkillSuggestion {
 export interface GenerateSkillResponse {
   similar_skills: SimilarSkillSuggestion[]
   draft: SkillDraft
+  pattern_suggestions?: PatternSuggestion[]
   saved_skill: SkillDetail | null
+}
+
+export interface ReviewSummary {
+  summary: string
+  source: 'llm' | 'rule' | 'none'
+  review_count: number
+  token_usage: number
+  error_code?: string
+  warning?: string
+}
+
+export interface PublishCheckIssue {
+  code: string
+  message: string
+  items?: Array<{
+    order: number
+    arg: string
+    kind: string
+    value: string
+  }>
+}
+
+export interface PublishCheckResponse {
+  ok: boolean
+  errors: PublishCheckIssue[]
+  warnings: PublishCheckIssue[]
+  fixed_skill: SkillDraft | null
+}
+
+export interface BotInstallResponse extends BotInstalledSkill {
+  recommended_next?: RecommendationItem[]
 }
 
 export interface RecommendationItem {

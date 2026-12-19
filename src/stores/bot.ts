@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { botApi } from '@/api/endpoints'
-import type { BotInfo } from '@/types/api'
+import type { BotInfo, RecommendationItem } from '@/types/api'
 
 export const useBotStore = defineStore('bot', () => {
   const myBot = ref<BotInfo | null>(null)
   const loading = ref(false)
+  const recommendedNext = ref<RecommendationItem[]>([])
 
   const installedSkills = computed(() => myBot.value?.skill_installations ?? [])
 
@@ -32,9 +33,15 @@ export const useBotStore = defineStore('bot', () => {
     return data
   }
 
-  async function installSkill(skillId: number) {
-    await botApi.installSkill(skillId)
+  async function installSkill(skillId: number, customConfig?: Record<string, unknown>) {
+    const { data } = await botApi.installSkill(skillId, customConfig)
+    recommendedNext.value = data.recommended_next ?? []
     await fetchMyBot()
+    return data
+  }
+
+  function clearRecommendedNext() {
+    recommendedNext.value = []
   }
 
   async function toggleSkill(installationId: number, isEnabled: boolean) {
@@ -55,11 +62,13 @@ export const useBotStore = defineStore('bot', () => {
   return {
     myBot,
     loading,
+    recommendedNext,
     installedSkills,
     fetchMyBot,
     saveBot,
     deleteBot,
     installSkill,
+    clearRecommendedNext,
     toggleSkill,
     removeSkill,
   }

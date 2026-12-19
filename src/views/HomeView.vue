@@ -60,10 +60,13 @@
           전체 보기 →
         </RouterLink>
       </div>
-      <div v-if="executableSkills.length" class="skill-grid">
+      <div v-if="loading" class="empty-box">실행 가능한 Skill 목록을 불러오는 중입니다...</div>
+      <div v-else-if="executableSkills.length" class="skill-grid">
         <SkillCard v-for="skill in executableSkills" :key="skill.id" :skill="skill" />
       </div>
-      <div v-else class="empty-box">등록된 실행 가능 Skill을 불러오는 중입니다.</div>
+      <div v-else class="empty-box">
+        {{ loadError ? 'Skill 목록을 불러오지 못했습니다.' : '표시할 실행 가능 Skill이 아직 없습니다.' }}
+      </div>
     </div>
 
     <div class="section">
@@ -71,10 +74,16 @@
         <h2>인기 Skill TOP 6</h2>
         <RouterLink to="/skills" class="more-link">마켓 전체 보기 →</RouterLink>
       </div>
-      <div v-if="popularSkills.length" class="skill-grid">
+      <div v-if="loading" class="empty-box">인기 Skill 목록을 불러오는 중입니다...</div>
+      <div v-else-if="popularSkills.length" class="skill-grid">
         <SkillCard v-for="skill in popularSkills" :key="skill.id" :skill="skill" />
       </div>
-      <div v-else class="empty-box">Skill 목록을 불러오지 못했습니다.</div>
+      <div v-else class="empty-box retry-box">
+        <span>Skill 목록을 불러오지 못했습니다.</span>
+        <button type="button" class="btn btn-outline btn-sm" @click="loadHomeData">
+          다시 시도
+        </button>
+      </div>
     </div>
   </section>
 </template>
@@ -95,18 +104,37 @@ const categories = ref<Category[]>([])
 const popularSkills = ref<SkillSummary[]>([])
 const executableSkills = ref<SkillSummary[]>([])
 const personalRecs = ref<RecommendationItem[]>([])
+const loading = ref(false)
+const loadError = ref(false)
+
+async function loadHomeData() {
+  loading.value = true
+  loadError.value = false
+  try {
+    const [catRes, popRes, execRes] = await Promise.allSettled([
+      skillApi.getCategories(),
+      skillApi.getSkills({ ordering: '-use_count' }),
+      skillApi.getSkills({ is_executable: true, ordering: '-avg_rating' }),
+    ])
+
+    if (catRes.status === 'fulfilled') categories.value = catRes.value.data
+    if (popRes.status === 'fulfilled') {
+      popularSkills.value = popRes.value.data.results.slice(0, 6)
+    } else {
+      loadError.value = true
+    }
+    if (execRes.status === 'fulfilled') {
+      executableSkills.value = execRes.value.data.results.slice(0, 6)
+    } else {
+      loadError.value = true
+    }
+  } finally {
+    loading.value = false
+  }
+}
 
 onMounted(async () => {
-  const [catRes, popRes, execRes] = await Promise.allSettled([
-    skillApi.getCategories(),
-    skillApi.getSkills({ ordering: '-use_count' }),
-    skillApi.getSkills({ is_executable: true, ordering: '-avg_rating' }),
-  ])
-
-  if (catRes.status === 'fulfilled') categories.value = catRes.value.data
-  if (popRes.status === 'fulfilled') popularSkills.value = popRes.value.data.results.slice(0, 6)
-  if (execRes.status === 'fulfilled') executableSkills.value = execRes.value.data.results.slice(0, 6)
-
+  await loadHomeData()
   if (authStore.isLogin) {
     botStore.fetchMyBot()
     try {
@@ -210,6 +238,12 @@ onMounted(async () => {
   color: var(--primary);
   margin: 6px 4px 0;
   font-weight: 600;
+}
+.retry-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
 }
 @media (max-width: 760px) {
   .hero {

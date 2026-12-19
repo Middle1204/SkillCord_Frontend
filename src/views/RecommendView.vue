@@ -90,6 +90,8 @@
       </div>
     </div>
     <div v-else-if="hasSearched" class="empty-box">조건에 맞는 추천 결과가 없습니다.</div>
+
+    <RecommendedNextPanel />
   </section>
 </template>
 
@@ -97,6 +99,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { recommendApi, skillApi } from '@/api/endpoints'
+import RecommendedNextPanel from '@/components/RecommendedNextPanel.vue'
 import SkillCard from '@/components/SkillCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Category, RecommendationItem } from '@/types/api'

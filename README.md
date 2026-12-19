@@ -46,9 +46,11 @@ frontend/
     │   └── index.ts             # 9개 라우트 및 requiresAuth / guestOnly 가드
     │
     ├── components/
-    │   ├── Navbar.vue           # 상단 네비게이션 바
-    │   ├── SkillCard.vue        # Skill 목록 카드 컴포넌트
-    │   └── RiskBadge.vue        # 위험도(low/medium/high) 배지
+    │   ├── Navbar.vue               # 상단 네비게이션 바
+    │   ├── SkillCard.vue            # Skill 목록 카드 컴포넌트
+    │   ├── RiskBadge.vue            # 위험도(low/medium/high) 배지
+    │   ├── StepPipeline.vue         # 선언형 steps 파이프라인 시각화
+    │   └── RecommendedNextPanel.vue # 장착 직후 연관 Skill 추천 패널
     │
     └── views/
         ├── HomeView.vue         # / — 메인 & 개인화/인기 추천

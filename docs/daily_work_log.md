@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-20 (일) — 백엔드 신규 AI API 5종 화면 연동 · UX 마감 (`dev`)
+
+### 1. API 계약 · Store 확장
+- `src/types/api.ts` · `src/api/endpoints.ts`: `ReviewSummary`, `PublishCheckResponse`, `PatternSuggestion`, `BotInstallResponse`, `hubSearch`, `getReviewSummary`, `publishCheck` 추가 및 `installSkill`/`updateInstalledSkill` `custom_config` 지원 확장
+- `src/stores/bot.ts` · `src/components/RecommendedNextPanel.vue`: Skill 장착 응답의 `recommended_next` 상태를 저장하고 상세/생성/추천 뷰에서 즉시 연관 Skill 3개를 추천하는 공용 패널 구현
+
+### 2. 화면 연동 & UX 마감
+- `SkillExploreView.vue`: **카탈로그·태그 필터** ↔ **AI 자연어 허브 검색**(`/api/recommendations/hub-search/`) 전환 탭 및 예시 칩 구현
+- `SkillDetailView.vue`: 리뷰 목록 상단 **AI/규칙 기반 리뷰 요약 카드**(`/api/skills/<id>/review-summary/`) 및 장착 후 `<RecommendedNextPanel />` 연동
+- `AgentBuilderView.vue`: 생성 `tags` 칩 표시, 반복 패턴 저장 제안(`pattern_suggestions`) 배너, **공개 전 검증**(`/api/skills/publish-check/`, `HARDCODED_ID` 안내 포함) 및 미저장 초안 마켓 저장 기능 추가
+- `HomeView.vue` · `RecommendView.vue`: 홈 초기 로딩/실패 시 재시도 UX 추가, 추천 페이지 `<RecommendedNextPanel />` 연결
+- **검증**: `npm.cmd --prefix frontend run build` (`vue-tsc --noEmit && vite build`, 139 modules) 통과 및 로컬 백엔드·프론트 프리뷰 서버 실연동 확인
+
+---
+
 ## 2026-12-17 (목) — 프론트엔드 9개 뷰 전체 구현 · 공통 UI · 빌드 검증 (`feat/fe-pages-implementation`)
 
 ### 1. 구현 계획 문서화 & 공통 모듈
