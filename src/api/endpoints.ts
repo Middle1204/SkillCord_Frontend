@@ -1,5 +1,6 @@
 import { apiClient } from './client'
 import type {
+  BotExecutionLog,
   BotInfo,
   BotInstallResponse,
   BotInstalledSkill,
@@ -66,10 +67,16 @@ export const botApi = {
   upsertMyBot: (payload: {
     name: string
     guild_id?: string
+    owner_discord_id?: string
     bot_token?: string
     is_active?: boolean
   }) => apiClient.post<BotInfo>('/api/bots/me/', payload),
   deleteMyBot: () => apiClient.delete('/api/bots/me/'),
+  startMyBot: () => apiClient.post<BotInfo>('/api/bots/me/start/', {}),
+  stopMyBot: () => apiClient.post<BotInfo>('/api/bots/me/stop/', {}),
+  syncMyBotCommands: () =>
+    apiClient.post<{ synced_commands: string[]; bot: BotInfo }>('/api/bots/me/sync-commands/', {}),
+  getMyBotLogs: () => apiClient.get<BotExecutionLog[]>('/api/bots/me/logs/'),
   installSkill: (skillId: number, customConfig?: Record<string, unknown>) =>
     apiClient.post<BotInstallResponse>('/api/bots/me/skills/', {
       skill_id: skillId,
@@ -77,8 +84,21 @@ export const botApi = {
     }),
   updateInstalledSkill: (
     installationId: number,
-    payload: { is_enabled?: boolean; custom_config?: Record<string, unknown> },
+    payload: { is_enabled?: boolean; command_name?: string; custom_config?: Record<string, unknown> },
   ) => apiClient.patch<BotInstalledSkill>(`/api/bots/me/skills/${installationId}/`, payload),
+  executeInstalledSkill: (
+    installationId: number,
+    payload: { guild_id?: string; channel_id?: string; confirmed?: boolean },
+  ) =>
+    apiClient.post<{
+      log_id: number
+      guild_id: string
+      guild_name: string
+      status: 'success' | 'failed' | 'cancelled'
+      requires_approval: boolean
+      summary: string
+      step_results: Array<{ order: number; tool: string; status: string; detail: string }>
+    }>(`/api/bots/me/skills/${installationId}/execute/`, payload),
   removeInstalledSkill: (installationId: number) =>
     apiClient.delete(`/api/bots/me/skills/${installationId}/`),
 }

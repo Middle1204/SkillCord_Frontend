@@ -4,7 +4,15 @@
 
 ---
 
-## 2026-12-20 (일) — 백엔드 신규 AI API 5종 화면 연동 · UX 마감 (`dev`)
+## 2026-12-20 (일) — 백엔드 신규 AI API 5종 연동 · 실시간 Discord 봇 제어 패널 구축 (`dev`)
+
+### 3. 실시간 Discord 봇 제어 · 명령어 설정 · 웹 실실행 패널 (`MyBotView.vue`)
+- `src/types/api.ts` · `src/api/endpoints.ts` · `src/stores/bot.ts`: `BotRuntimeStatus`, `BotExecutionLog`, `effective_command_name`, `startBot`/`stopBot`/`syncCommands`/`executeSkill`/`fetchLogs` 추가
+- `MyBotView.vue`:
+  - `▶ 봇 연결(실행)`, `■ 봇 중지`, `↻ 명령어 동기화` 및 온라인 상태·연결된 서버·동기화된 `/명령어` 목록 표시
+  - 장착 Skill별 명령어 별칭(`command_name`) 및 `custom_config`(`channel_id`, `role_name`, `user_id`) 인라인 편집
+  - `⚡ Discord 실실행` 버튼(고위험 사전 확인 포함) + 단계별 실행 결과 및 최근 Discord/웹 실행 이력(`BotExecutionLog`) 표시
+- **검증**: `npm.cmd --prefix frontend run build` (`vue-tsc --noEmit && vite build`, 139 modules, `3.73s`) 통과
 
 ### 1. API 계약 · Store 확장
 - `src/types/api.ts` · `src/api/endpoints.ts`: `ReviewSummary`, `PublishCheckResponse`, `PatternSuggestion`, `BotInstallResponse`, `hubSearch`, `getReviewSummary`, `publishCheck` 추가 및 `installSkill`/`updateInstalledSkill` `custom_config` 지원 확장

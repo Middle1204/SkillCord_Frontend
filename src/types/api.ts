@@ -62,18 +62,49 @@ export interface BotInstalledSkill {
   id: number
   skill: SkillSummary
   is_enabled: boolean
+  command_name: string
+  effective_command_name: string
   custom_config: Record<string, unknown>
   installed_at: string
+}
+
+export interface BotRuntimeStatus {
+  is_running: boolean
+  bot_user: string
+  discord_user_id: string
+  guilds: Array<{ id: string; name: string }>
+  synced_commands: string[]
+  uses_privileged_intents: boolean
+}
+
+export interface BotExecutionLog {
+  id: number
+  skill: number | null
+  skill_name: string
+  trigger_source: 'web' | 'discord_slash' | 'discord_mention'
+  guild_id: string
+  channel_id: string
+  actor_name: string
+  status: 'success' | 'failed' | 'cancelled'
+  requires_approval: boolean
+  summary: string
+  step_results: Array<{ order: number; tool: string; status: string; detail: string }>
+  created_at: string
 }
 
 export interface BotInfo {
   id: number
   name: string
   guild_id: string | null
+  discord_user_id: string
+  discord_username: string
+  owner_discord_id: string
   has_token: boolean
   token_preview: string
   is_active: boolean
   connection_status: 'disconnected' | 'connected' | 'error'
+  last_error: string
+  runtime: BotRuntimeStatus
   skill_installations: BotInstalledSkill[]
   created_at: string
   updated_at: string
