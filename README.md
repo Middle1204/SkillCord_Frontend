@@ -46,9 +46,11 @@ frontend/
     │   └── index.ts             # 9개 라우트 및 requiresAuth / guestOnly 가드
     │
     ├── components/
-    │   ├── Navbar.vue           # 상단 네비게이션 바
-    │   ├── SkillCard.vue        # Skill 목록 카드 컴포넌트
-    │   └── RiskBadge.vue        # 위험도(low/medium/high) 배지
+    │   ├── Navbar.vue               # 상단 네비게이션 바
+    │   ├── SkillCard.vue            # Skill 목록 카드 컴포넌트
+    │   ├── RiskBadge.vue            # 위험도(low/medium/high) 배지
+    │   ├── StepPipeline.vue         # 선언형 steps 파이프라인 시각화
+    │   └── RecommendedNextPanel.vue # 장착 직후 연관 Skill 추천 패널
     │
     └── views/
         ├── HomeView.vue         # / — 메인 & 개인화/인기 추천
@@ -97,10 +99,10 @@ npm.cmd run build
 | 경로 | 뷰 | 접근 권한 | 주요 기능 |
 |---|---|---|---|
 | `/` | `HomeView.vue` | 전체 | 인기 Skill, 로그인 시 개인화 추천 Skill 노출 |
-| `/skills` | `SkillExploreView.vue` | 전체 | 500+ 카탈로그 키워드 검색, 카테고리 필터, 정렬 |
-| `/skills/:id` | `SkillDetailView.vue` | 전체 / 로그인 | `steps` 파이프라인 확인, 좋아요/북마크, **내 봇에 추가**, 리뷰 작성 |
-| `/my-bot` | `MyBotView.vue` | **로그인 필수** | 내 봇 등록(토큰 Write-Only), 장착 Skill ON/OFF·제거 |
-| `/agent/create` | `AgentBuilderView.vue` | **로그인 필수** | 자연어 프롬프트로 AI Skill 생성·검증 및 커뮤니티 공개 |
+| `/skills` | `SkillExploreView.vue` | 전체 | 820건 카탈로그·한글 `#태그` 필터 및 **AI 자연어 허브 검색** |
+| `/skills/:id` | `SkillDetailView.vue` | 전체 / 로그인 | `steps` 파이프라인, **AI/규칙 리뷰 요약**, 좋아요/북마크, **내 봇 장착**, 리뷰·댓글, 유사 추천 |
+| `/my-bot` | `MyBotView.vue` | **로그인 필수** | 봇 등록(토큰 Write-Only), **실시간 Discord 연결/중지·명령 동기화**, 설정/실실행, Dry-Run, 실행 이력 |
+| `/agent/create` | `AgentBuilderView.vue` | **로그인 필수** | 자연어 AI Skill 생성·1회 재생성, 유사 Skill 비교, **반복 패턴 제안**, **공개 전 검증** 및 저장 |
 | `/recommend` | `RecommendView.vue` | 전체 | 서버 목적/규모/고위험 제외 조건 기반 문답 추천 |
 | `/profile/:username` | `ProfileView.vue` | 전체 / 로그인 | 유저 프로필 조회 및 팔로우 토글 |
 | `/login`, `/signup` | `LogInView.vue`, `SignUpView.vue` | **비로그인 전용** | JWT 로그인 및 회원가입 (로그인 상태에서 접근 시 `/` 이동) |
@@ -118,11 +120,11 @@ npm.cmd run build
 ## 6. Git 협업 규칙 (브랜치 & 커밋 컨벤션)
 
 ### 브랜치 전략
-- `main`: 안정/제출용 브랜치 (**직접 push 금지**)
-- `develop`: 통합 개발 브랜치 (**직접 push 금지**, MR/PR로 병합)
+- `master`: 안정/제출용 브랜치 (**직접 push 금지**)
+- `dev`: 통합 개발 브랜치 (**직접 push 금지**, MR/PR로 병합)
 - 작업 브랜치 네이밍: `<type>/<영역>-<작업내용>`
   - 예시: `feat/fe-skill-explore`, `feat/fe-my-bot-board`, `fix/fe-jwt-refresh`, `docs/frontend-readme`
-- 병합 방식: 작업 브랜치 → `develop` (**Squash and merge**), `develop` → `main` (**Merge commit**)
+- 병합 방식: 작업 브랜치 → `dev` (**Squash and merge**), `dev` → `master` (**Merge commit**)
 
 ### 커밋 컨벤션
 `<type>: <한국어 한 줄 요약>` *(50자 이내, 마침표 생략)*
@@ -139,7 +141,11 @@ npm.cmd run build
 
 ---
 
-## 7. 트러블슈팅 & 회고 (제출 시 업데이트)
+## 7. 트러블슈팅 & 회고
 
 - **추천 IDE**: VS Code + [Vue - Official (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.volar)
-- **트러블슈팅 & 배운 점**: *(개발 중 겪은 문제와 해결 과정을 여기에 기록하세요)*
+- **트러블슈팅 기록**:
+  1. **Windows PowerShell `npm.ps1` 실행 정책 차단**: `npm.cmd` 호출 기준으로 개발/빌드 스크립트 가이드를 통일해 환경 차이를 해소했습니다.
+  2. **820건 실데이터 태그 파싱**: `description` 본문과 `\n#태그` 라인을 분리하는 `parseSkillDescription` 유틸(`src/utils/skillFormat.ts`)을 분리해 카드/상세/유사 목록에서 일관되게 표시했습니다.
+  3. **장착 후 즉시 연관 추천 연결**: 공용 Store(`useBotStore.recommendedNext`)와 `<RecommendedNextPanel />` 컴포넌트로 중복 없이 상세·추천·AI 생성 화면에 즉시 추천을 노출했습니다.
+- **회고 요약**: 백엔드 DRF 시리얼라이저와 `src/types/api.ts`를 1:1로 먼저 맞춘 덕분에 `vue-tsc --noEmit` 단계에서 API 필드 불일치를 사전에 모두 잡을 수 있었습니다. *(최종 GitLab `12-pjt` 제출 시 팀원별 회고 문단과 커밋 캡처를 추가해 주세요.)*

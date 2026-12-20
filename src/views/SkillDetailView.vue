@@ -1,152 +1,529 @@
 <template>
-  <section v-if="skill" class="page">
-    <div class="detail-card">
+  <section v-if="loading" class="muted">Skill 상세 정보를 불러오는 중...</section>
+  <div v-else-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
+  <section v-else-if="skill" class="detail-page">
+    <div class="card detail-card">
       <div class="top-row">
-        <span>{{ skill.category.name }}</span>
+        <span class="cat-badge">{{ skill.category.name }}</span>
         <RiskBadge :level="skill.risk_level" />
+        <span v-if="skill.is_executable" class="exec-pill">Discord 실행가능</span>
       </div>
+
       <h1>{{ skill.name }}</h1>
-      <p>{{ skill.description }}</p>
+      <p class="body-desc">{{ parsed.body }}</p>
+
+      <div v-if="parsed.tags.length" class="tag-row">
+        <span v-for="tag in parsed.tags" :key="tag" class="tag-chip">#{{ tag }}</span>
+      </div>
+
+      <div class="meta-bar">
+        <span>평점 ★ {{ skill.avg_rating }}</span>
+        <span>장착 {{ skill.use_count }}회</span>
+        <span>조회 {{ skill.view_count }}회</span>
+        <span v-if="skill.author">
+          제작자:
+          <RouterLink :to="`/profile/${skill.author.username}`" class="author-link">
+            {{ skill.author.nickname || skill.author.username }}
+          </RouterLink>
+        </span>
+        <a
+          v-if="skill.source_url"
+          :href="skill.source_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="source-link"
+        >
+          원본 출처 코드 보기 ↗
+        </a>
+      </div>
 
       <div class="actions">
-        <button type="button" @click="handleLike">
-          {{ skill.is_liked ? '좋아요 취소' : '좋아요' }} ({{ skill.likes_count }})
+        <button type="button" class="btn btn-outline" @click="handleLike">
+          {{ skill.is_liked ? '❤️ 좋아요 취소' : '🤍 좋아요' }} ({{ skill.likes_count }})
         </button>
-        <button type="button" @click="handleBookmark">
-          {{ skill.is_bookmarked ? '북마크 해제' : '북마크' }}
+        <button type="button" class="btn btn-outline" @click="handleBookmark">
+          {{ skill.is_bookmarked ? '🔖 북마크 해제' : '📑 북마크' }}
         </button>
-        <button type="button" class="btn-install" @click="handleInstall">내 봇에 추가</button>
+        <button type="button" class="btn btn-primary" @click="handleInstall">
+          + 내 봇에 추가
+        </button>
       </div>
 
-      <h3>실행 단계 (Steps Pipeline)</h3>
-      <ol class="steps-list">
-        <li v-for="step in skill.steps" :key="step.order">
-          <strong>{{ step.tool }}</strong> — <code>{{ JSON.stringify(step.args) }}</code>
-        </li>
-      </ol>
+      <div class="steps-section">
+        <h3>실행 단계 (Steps Pipeline)</h3>
+        <StepPipeline :steps="skill.steps" />
+      </div>
     </div>
 
-    <div class="reviews-box">
+    <RecommendedNextPanel />
+
+    <div class="card reviews-box">
       <h2>커뮤니티 리뷰 ({{ reviews.length }})</h2>
-      <form v-if="authStore.isLogin" class="review-form" @submit.prevent="submitReview">
-        <input v-model="reviewTitle" type="text" placeholder="리뷰 제목" required />
-        <select v-model.number="reviewRating">
-          <option :value="5">★★★★★ (5)</option>
-          <option :value="4">★★★★ (4)</option>
-          <option :value="3">★★★ (3)</option>
-          <option :value="2">★★ (2)</option>
-          <option :value="1">★ (1)</option>
-        </select>
-        <textarea v-model="reviewContent" placeholder="내 봇에 적용해 본 후기를 남겨주세요" required />
-        <button type="submit">리뷰 등록</button>
+
+      <div
+        v-if="reviewSummary && reviewSummary.source !== 'none' && reviewSummary.summary"
+        class="review-summary-card"
+      >
+        <div class="summary-head">
+          <span class="summary-badge">
+            {{ reviewSummary.source === 'llm' ? '✨ AI 리뷰 요약' : '📊 규칙 기반 리뷰 요약' }}
+          </span>
+          <span class="muted">최근 리뷰 {{ reviewSummary.review_count }}건 기준</span>
+        </div>
+        <p class="summary-text">{{ reviewSummary.summary }}</p>
+        <p v-if="reviewSummary.warning" class="summary-warning">{{ reviewSummary.warning }}</p>
+      </div>
+
+      <form v-if="authStore.isLogin && !myExistingReview" class="review-form" @submit.prevent="submitReview">
+        <div class="review-form-head">
+          <input v-model.trim="reviewTitle" type="text" placeholder="리뷰 제목" required />
+          <select v-model.number="reviewRating" class="rating-select">
+            <option :value="5">★★★★★ (5점)</option>
+            <option :value="4">★★★★ (4점)</option>
+            <option :value="3">★★★ (3점)</option>
+            <option :value="2">★★ (2점)</option>
+            <option :value="1">★ (1점)</option>
+          </select>
+        </div>
+        <textarea
+          v-model.trim="reviewContent"
+          rows="3"
+          placeholder="내 봇에 적용해 본 후기를 남겨주세요 (1인 1리뷰)"
+          required
+        />
+        <button type="submit" class="btn btn-primary">리뷰 등록</button>
       </form>
 
+      <div v-if="!reviews.length" class="empty-box">아직 작성된 리뷰가 없습니다. 첫 리뷰를 남겨보세요!</div>
+
       <article v-for="review in reviews" :key="review.id" class="review-item">
-        <strong>{{ review.title }}</strong> · ★ {{ review.rating }} · {{ review.author.username }}
-        <p>{{ review.content }}</p>
+        <template v-if="editingReviewId === review.id">
+          <form class="review-form" @submit.prevent="saveReviewEdit(review.id)">
+            <div class="review-form-head">
+              <input v-model.trim="editTitle" type="text" required />
+              <select v-model.number="editRating" class="rating-select">
+                <option :value="5">5점</option>
+                <option :value="4">4점</option>
+                <option :value="3">3점</option>
+                <option :value="2">2점</option>
+                <option :value="1">1점</option>
+              </select>
+            </div>
+            <textarea v-model.trim="editContent" rows="3" required />
+            <div class="inline-actions">
+              <button type="submit" class="btn btn-primary btn-sm">수정 저장</button>
+              <button type="button" class="btn btn-outline btn-sm" @click="editingReviewId = null">
+                취소
+              </button>
+            </div>
+          </form>
+        </template>
+
+        <template v-else>
+          <div class="review-head">
+            <div>
+              <strong>{{ review.title }}</strong>
+              <span class="star-text"> ★ {{ review.rating }}</span>
+              <span class="muted"> · {{ review.author.nickname || review.author.username }}</span>
+              <span class="muted"> · {{ formatDate(review.created_at) }}</span>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-outline btn-sm" @click="handleReviewLike(review.id)">
+                👍 {{ review.likes_count }}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" @click="toggleComments(review.id)">
+                💬 댓글 ({{ review.comments_count }})
+              </button>
+              <template v-if="authStore.user?.id === review.author.id">
+                <button type="button" class="btn btn-outline btn-sm" @click="startReviewEdit(review)">
+                  수정
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" @click="handleDeleteReview(review.id)">
+                  삭제
+                </button>
+              </template>
+            </div>
+          </div>
+          <p class="review-body">{{ review.content }}</p>
+
+          <div v-if="openComments[review.id]" class="comments-box">
+            <div v-for="comment in commentsByReview[review.id] || []" :key="comment.id" class="comment-row">
+              <div>
+                <strong>{{ comment.author.nickname || comment.author.username }}</strong>
+                <span class="comment-text">{{ comment.content }}</span>
+              </div>
+              <button
+                v-if="authStore.user?.id === comment.author.id"
+                type="button"
+                class="btn btn-danger btn-xs"
+                @click="handleDeleteComment(review.id, comment.id)"
+              >
+                삭제
+              </button>
+            </div>
+
+            <form
+              v-if="authStore.isLogin"
+              class="comment-form"
+              @submit.prevent="submitComment(review.id)"
+            >
+              <input
+                v-model.trim="commentDrafts[review.id]"
+                type="text"
+                placeholder="댓글을 입력하세요"
+                required
+              />
+              <button type="submit" class="btn btn-soft btn-sm">등록</button>
+            </form>
+          </div>
+        </template>
       </article>
+    </div>
+
+    <div v-if="similarSkills.length" class="section">
+      <h2>비슷한 Skill 추천</h2>
+      <div class="skill-grid">
+        <div v-for="item in similarSkills" :key="item.skill.id">
+          <SkillCard :skill="item.skill" />
+          <p class="reason">{{ item.reason }}</p>
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { communityApi, skillApi } from '@/api/endpoints'
 import RiskBadge from '@/components/RiskBadge.vue'
+import RecommendedNextPanel from '@/components/RecommendedNextPanel.vue'
+import SkillCard from '@/components/SkillCard.vue'
+import StepPipeline from '@/components/StepPipeline.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useBotStore } from '@/stores/bot'
-import type { Review, SkillDetail } from '@/types/api'
+import type {
+  RecommendationItem,
+  Review,
+  ReviewComment,
+  ReviewSummary,
+  SkillDetail,
+} from '@/types/api'
+import { installSkillToMyBot } from '@/utils/botInstall'
+import { formatDate, parseSkillDescription } from '@/utils/skillFormat'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
-const botStore = useBotStore()
 
 const skill = ref<SkillDetail | null>(null)
 const reviews = ref<Review[]>([])
+const reviewSummary = ref<ReviewSummary | null>(null)
+const similarSkills = ref<RecommendationItem[]>([])
+const loading = ref(false)
+const errorMsg = ref('')
+
 const reviewTitle = ref('')
 const reviewContent = ref('')
 const reviewRating = ref(5)
 
-const skillId = Number(route.params.id)
+const editingReviewId = ref<number | null>(null)
+const editTitle = ref('')
+const editContent = ref('')
+const editRating = ref(5)
+
+const openComments = reactive<Record<number, boolean>>({})
+const commentsByReview = reactive<Record<number, ReviewComment[]>>({})
+const commentDrafts = reactive<Record<number, string>>({})
+
+const skillId = computed(() => Number(route.params.id))
+const parsed = computed(() =>
+  parseSkillDescription(skill.value?.description ?? '', skill.value?.tags ?? []),
+)
+const myExistingReview = computed(() =>
+  reviews.value.find((r) => r.author.id === authStore.user?.id),
+)
 
 async function loadData() {
-  const [skillRes, reviewRes] = await Promise.all([
-    skillApi.getSkillDetail(skillId),
-    communityApi.getReviews(skillId),
-  ])
-  skill.value = skillRes.data
-  reviews.value = reviewRes.data.results
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    const [skillRes, reviewRes, summaryRes, similarRes] = await Promise.allSettled([
+      skillApi.getSkillDetail(skillId.value),
+      communityApi.getReviews(skillId.value),
+      skillApi.getReviewSummary(skillId.value),
+      skillApi.getSimilar(skillId.value),
+    ])
+
+    if (skillRes.status === 'rejected') {
+      errorMsg.value = 'Skill 정보를 찾을 수 없습니다.'
+      return
+    }
+    skill.value = skillRes.value.data
+    if (reviewRes.status === 'fulfilled') reviews.value = reviewRes.value.data.results
+    reviewSummary.value = summaryRes.status === 'fulfilled' ? summaryRes.value.data : null
+    if (similarRes.status === 'fulfilled') similarSkills.value = similarRes.value.data
+  } finally {
+    loading.value = false
+  }
 }
 
 async function handleLike() {
-  if (!authStore.isLogin) return router.push({ name: 'login' })
-  await skillApi.toggleLike(skillId)
+  if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
+  await skillApi.toggleLike(skillId.value)
   await loadData()
 }
 
 async function handleBookmark() {
-  if (!authStore.isLogin) return router.push({ name: 'login' })
-  await skillApi.toggleBookmark(skillId)
+  if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
+  await skillApi.toggleBookmark(skillId.value)
   await loadData()
 }
 
 async function handleInstall() {
-  if (!authStore.isLogin) return router.push({ name: 'login' })
-  if (skill.value?.risk_level === 'high') {
-    const ok = window.confirm('고위험(강퇴/차단/역할제거) 권한이 포함된 Skill입니다. 내 봇에 추가할까요?')
-    if (!ok) return
-  }
-  await botStore.installSkill(skillId)
-  window.alert('내 봇에 장착되었습니다.')
+  if (!skill.value) return
+  await installSkillToMyBot(skill.value.id, skill.value.risk_level, router, route.fullPath)
 }
 
 async function submitReview() {
-  await communityApi.createReview(skillId, {
+  await communityApi.createReview(skillId.value, {
     title: reviewTitle.value,
     content: reviewContent.value,
     rating: reviewRating.value,
   })
   reviewTitle.value = ''
   reviewContent.value = ''
+  reviewRating.value = 5
   await loadData()
 }
 
+function startReviewEdit(review: Review) {
+  editingReviewId.value = review.id
+  editTitle.value = review.title
+  editContent.value = review.content
+  editRating.value = review.rating
+}
+
+async function saveReviewEdit(reviewId: number) {
+  await communityApi.updateReview(reviewId, {
+    title: editTitle.value,
+    content: editContent.value,
+    rating: editRating.value,
+  })
+  editingReviewId.value = null
+  await loadData()
+}
+
+async function handleDeleteReview(reviewId: number) {
+  if (!window.confirm('이 리뷰를 삭제할까요?')) return
+  await communityApi.deleteReview(reviewId)
+  await loadData()
+}
+
+async function handleReviewLike(reviewId: number) {
+  if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
+  const { data } = await communityApi.toggleReviewLike(reviewId)
+  const target = reviews.value.find((r) => r.id === reviewId)
+  if (target) {
+    target.likes_count = data.likes_count
+    target.is_liked = data.is_liked
+  }
+}
+
+async function fetchComments(reviewId: number) {
+  const { data } = await communityApi.getComments(reviewId)
+  commentsByReview[reviewId] = data.results
+}
+
+async function toggleComments(reviewId: number) {
+  openComments[reviewId] = !openComments[reviewId]
+  if (openComments[reviewId]) {
+    await fetchComments(reviewId)
+  }
+}
+
+async function submitComment(reviewId: number) {
+  const content = (commentDrafts[reviewId] || '').trim()
+  if (!content) return
+  await communityApi.createComment(reviewId, content)
+  commentDrafts[reviewId] = ''
+  await fetchComments(reviewId)
+  const target = reviews.value.find((r) => r.id === reviewId)
+  if (target) target.comments_count += 1
+}
+
+async function handleDeleteComment(reviewId: number, commentId: number) {
+  await communityApi.deleteComment(commentId)
+  await fetchComments(reviewId)
+  const target = reviews.value.find((r) => r.id === reviewId)
+  if (target && target.comments_count > 0) target.comments_count -= 1
+}
+
+watch(() => route.params.id, loadData)
 onMounted(loadData)
 </script>
 
 <style scoped>
 .detail-card,
 .reviews-box {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
-.top-row,
+.top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cat-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.exec-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal);
+  background: var(--teal-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.body-desc {
+  font-size: 1rem;
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.9rem;
+  color: var(--text-subtle);
+  margin-bottom: 16px;
+}
+.author-link,
+.source-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  align-items: center;
-  margin: 12px 0;
+  margin-bottom: 24px;
 }
-.btn-install {
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
+.steps-section h3 {
+  margin: 0 0 12px;
+}
+.review-summary-card {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+}
+.summary-badge {
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.summary-text {
+  margin: 0;
+  font-size: 0.94rem;
+}
+.summary-warning {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: #b45309;
 }
 .review-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.review-form-head {
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  gap: 10px;
 }
 .review-item {
-  border-top: 1px solid #f1f5f9;
-  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+}
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.star-text {
+  color: #d97706;
+  font-weight: 700;
+}
+.review-body {
+  margin: 8px 0;
+}
+.inline-actions {
+  display: flex;
+  gap: 6px;
+}
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.82rem;
+}
+.btn-xs {
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
+.comments-box {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.comment-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.comment-text {
+  margin-left: 8px;
+  color: var(--text-muted);
+}
+.comment-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.reason {
+  font-size: 12px;
+  color: var(--primary);
+  margin: 6px 4px 0;
+  font-weight: 600;
 }
 </style>

@@ -34,6 +34,7 @@ export interface SkillSummary {
   id: number
   name: string
   description: string
+  tags: string[]
   category: Category
   author: UserPublic | null
   risk_level: RiskLevel
@@ -61,18 +62,49 @@ export interface BotInstalledSkill {
   id: number
   skill: SkillSummary
   is_enabled: boolean
+  command_name: string
+  effective_command_name: string
   custom_config: Record<string, unknown>
   installed_at: string
+}
+
+export interface BotRuntimeStatus {
+  is_running: boolean
+  bot_user: string
+  discord_user_id: string
+  guilds: Array<{ id: string; name: string }>
+  synced_commands: string[]
+  uses_privileged_intents: boolean
+}
+
+export interface BotExecutionLog {
+  id: number
+  skill: number | null
+  skill_name: string
+  trigger_source: 'web' | 'discord_slash' | 'discord_mention'
+  guild_id: string
+  channel_id: string
+  actor_name: string
+  status: 'success' | 'failed' | 'cancelled'
+  requires_approval: boolean
+  summary: string
+  step_results: Array<{ order: number; tool: string; status: string; detail: string }>
+  created_at: string
 }
 
 export interface BotInfo {
   id: number
   name: string
   guild_id: string | null
+  discord_user_id: string
+  discord_username: string
+  owner_discord_id: string
   has_token: boolean
   token_preview: string
   is_active: boolean
   connection_status: 'disconnected' | 'connected' | 'error'
+  last_error: string
+  runtime: BotRuntimeStatus
   skill_installations: BotInstalledSkill[]
   created_at: string
   updated_at: string
@@ -104,6 +136,7 @@ export interface SkillDraft {
   name: string
   description: string
   category_slug: string
+  tags?: string[]
   steps: SkillStep[]
   required_tools: string[]
   risk_level: RiskLevel
@@ -112,9 +145,57 @@ export interface SkillDraft {
   token_usage?: number
 }
 
+export interface PatternSuggestion {
+  tool_sequence: string[]
+  count: number
+  message: string
+}
+
+export interface SimilarSkillSuggestion {
+  id: number
+  name: string
+  description: string
+  steps: SkillStep[]
+  score: number
+  reason: string
+}
+
 export interface GenerateSkillResponse {
+  similar_skills: SimilarSkillSuggestion[]
   draft: SkillDraft
+  pattern_suggestions?: PatternSuggestion[]
   saved_skill: SkillDetail | null
+}
+
+export interface ReviewSummary {
+  summary: string
+  source: 'llm' | 'rule' | 'none'
+  review_count: number
+  token_usage: number
+  error_code?: string
+  warning?: string
+}
+
+export interface PublishCheckIssue {
+  code: string
+  message: string
+  items?: Array<{
+    order: number
+    arg: string
+    kind: string
+    value: string
+  }>
+}
+
+export interface PublishCheckResponse {
+  ok: boolean
+  errors: PublishCheckIssue[]
+  warnings: PublishCheckIssue[]
+  fixed_skill: SkillDraft | null
+}
+
+export interface BotInstallResponse extends BotInstalledSkill {
+  recommended_next?: RecommendationItem[]
 }
 
 export interface RecommendationItem {
