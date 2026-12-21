@@ -101,7 +101,7 @@ npm.cmd run build
 | `/` | `HomeView.vue` | 전체 | 인기 Skill, 로그인 시 개인화 추천 Skill 노출 |
 | `/skills` | `SkillExploreView.vue` | 전체 | 820건 카탈로그·한글 `#태그` 필터 및 **AI 자연어 허브 검색** |
 | `/skills/:id` | `SkillDetailView.vue` | 전체 / 로그인 | `steps` 파이프라인, **AI/규칙 리뷰 요약**, 좋아요/북마크, **내 봇 장착**, 리뷰·댓글, 유사 추천 |
-| `/my-bot` | `MyBotView.vue` | **로그인 필수** | 봇 등록(토큰 Write-Only), **실시간 Discord 연결/중지·명령 동기화**, 설정/실실행, Dry-Run, 실행 이력 |
+| `/my-bot` | `MyBotView.vue` | **로그인 필수** | 봇 등록(토큰 Write-Only·`ⓘ` 안내), **실시간 Discord 연결/중지·명령 동기화**, 설정/**Discord에서 실행**, Dry-Run, 실행 이력 |
 | `/agent/create` | `AgentBuilderView.vue` | **로그인 필수** | 자연어 AI Skill 생성·1회 재생성, 유사 Skill 비교, **반복 패턴 제안**, **공개 전 검증** 및 저장 |
 | `/recommend` | `RecommendView.vue` | 전체 | 서버 목적/규모/고위험 제외 조건 기반 문답 추천 |
 | `/profile/:username` | `ProfileView.vue` | 전체 / 로그인 | 유저 프로필 조회 및 팔로우 토글 |

@@ -7,6 +7,7 @@
         <span class="cat-badge">{{ skill.category.name }}</span>
         <RiskBadge :level="skill.risk_level" />
         <span v-if="skill.is_executable" class="exec-pill">Discord 실행가능</span>
+        <span v-if="!skill.is_public" class="private-pill">비공개 (내 봇 전용)</span>
       </div>
 
       <h1>{{ skill.name }}</h1>
@@ -46,6 +47,14 @@
         </button>
         <button type="button" class="btn btn-primary" @click="handleInstall">
           + 내 봇에 추가
+        </button>
+        <button
+          v-if="!skill.is_public && authStore.user?.id === skill.author?.id"
+          type="button"
+          class="btn btn-soft"
+          @click="handlePublishSkill"
+        >
+          🌐 검증 후 마켓 공개
         </button>
       </div>
 
@@ -284,6 +293,17 @@ async function handleInstall() {
   await installSkillToMyBot(skill.value.id, skill.value.risk_level, router, route.fullPath)
 }
 
+async function handlePublishSkill() {
+  if (!skill.value) return
+  try {
+    const { data } = await skillApi.publishSkill(skill.value.id)
+    skill.value = data.skill
+    window.alert('공개 전 보안·형식 검증을 통과해 마켓에 공개되었습니다!')
+  } catch {
+    window.alert('공개 전 검증을 통과하지 못했습니다. steps 형식을 확인해 주세요.')
+  }
+}
+
 async function submitReview() {
   await communityApi.createReview(skillId.value, {
     title: reviewTitle.value,
@@ -386,6 +406,14 @@ onMounted(loadData)
   font-weight: 700;
   color: var(--teal);
   background: var(--teal-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.private-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400e;
+  background: #fef3c7;
   padding: 3px 10px;
   border-radius: 999px;
 }

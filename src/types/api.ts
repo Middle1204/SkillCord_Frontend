@@ -46,6 +46,7 @@ export interface SkillSummary {
   likes_count: number
   is_liked: boolean
   is_bookmarked: boolean
+  is_public: boolean
   created_at: string
 }
 

@@ -121,11 +121,20 @@
           <button
             v-if="!result.saved_skill"
             type="button"
+            class="btn btn-soft btn-sm"
+            :disabled="publishLoading"
+            @click="savePrivateDraft"
+          >
+            내 봇 전용 비공개 저장
+          </button>
+          <button
+            v-if="!result.saved_skill"
+            type="button"
             class="btn btn-primary btn-sm"
             :disabled="publishLoading"
             @click="runPublishCheckAndSave"
           >
-            마켓에 저장
+            검증 후 마켓에 공개 저장
           </button>
           <RouterLink
             v-if="result.saved_skill"
@@ -243,11 +252,8 @@ async function runPublishCheck(): Promise<PublishCheckResponse | null> {
   }
 }
 
-async function runPublishCheckAndSave() {
+async function _saveGeneratedSkill(isPublic: boolean) {
   if (!result.value) return
-  const checked = await runPublishCheck()
-  if (!checked || !checked.ok) return
-
   publishLoading.value = true
   try {
     const { data: categories } = await skillApi.getCategories()
@@ -257,7 +263,10 @@ async function runPublishCheckAndSave() {
       errorMsg.value = '저장할 카테고리를 찾을 수 없습니다.'
       return
     }
-    const targetDraft = checked.fixed_skill ?? result.value.draft
+    const targetDraft =
+      isPublic && publishResult.value?.fixed_skill
+        ? publishResult.value.fixed_skill
+        : result.value.draft
     const { data: saved } = await skillApi.createSkill({
       category_id: matched.id,
       name: result.value.draft.name,
@@ -265,6 +274,7 @@ async function runPublishCheckAndSave() {
       tags: result.value.draft.tags ?? [],
       steps: targetDraft.steps,
       source_type: 'ai_generated',
+      is_public: isPublic,
     })
     result.value = {
       ...result.value,
@@ -278,10 +288,21 @@ async function runPublishCheckAndSave() {
       saved_skill: saved,
     }
   } catch {
-    errorMsg.value = 'Skill 마켓 저장 중 오류가 발생했습니다.'
+    errorMsg.value = 'Skill 저장 중 오류가 발생했습니다.'
   } finally {
     publishLoading.value = false
   }
+}
+
+async function savePrivateDraft() {
+  await _saveGeneratedSkill(false)
+}
+
+async function runPublishCheckAndSave() {
+  if (!result.value) return
+  const checked = await runPublishCheck()
+  if (!checked || !checked.ok) return
+  await _saveGeneratedSkill(true)
 }
 
 async function installSavedSkill() {

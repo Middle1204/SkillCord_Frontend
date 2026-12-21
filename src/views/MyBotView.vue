@@ -41,14 +41,39 @@
             <input v-model.trim="ownerDiscordId" type="text" placeholder="승인/생성 권한용 본인 Discord ID" />
           </label>
         </div>
-        <label>
-          Discord Bot Token (Write-Only 암호화 저장)
+        <div class="token-field">
+          <div class="token-label-row">
+            <span>Discord Bot Token (Write-Only 암호화 저장)</span>
+            <button
+              type="button"
+              class="info-icon-btn"
+              title="봇 토큰 받는 방법 보기"
+              @click="showTokenHelp = !showTokenHelp"
+            >
+              ⓘ 토큰 받는 방법
+            </button>
+          </div>
           <input
             v-model.trim="botToken"
             type="password"
-            placeholder="새 토큰 등록 또는 변경 시에만 입력하세요"
+            placeholder="새 토큰 등록 또는 변경 시에만 입력하세요 (점 . 으로 나뉜 3부분 토큰)"
           />
-        </label>
+          <div v-if="showTokenHelp" class="help-card">
+            <strong>봇 토큰 받는 방법</strong>
+            <ol>
+              <li>
+                <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">
+                  Discord Developer Portal
+                </a>
+                접속 → 내 애플리케이션 선택 (없으면 「신규 애플리케이션」으로 생성)
+              </li>
+              <li>왼쪽 메뉴 <strong>봇(Bot)</strong> 클릭</li>
+              <li><strong>토큰 초기화(Reset Token)</strong> → <strong>복사(Copy)</strong> 버튼으로 복사해 위 입력칸에 붙여넣기</li>
+            </ol>
+            <p class="warn-text">⚠️ General Information의 Application ID·Public Key, OAuth2의 Client Secret은 봇 토큰이 아닙니다.</p>
+            <p class="muted">⚠️ 토큰은 초기화 직후 한 번만 보이며, 다시 초기화하면 이전 토큰은 사용할 수 없습니다.</p>
+          </div>
+        </div>
 
         <div v-if="botStore.myBot" class="runtime-box">
           <div class="runtime-head">
@@ -102,16 +127,25 @@
             <code v-for="cmd in botStore.myBot.runtime.synced_commands" :key="cmd" class="cmd-chip">/{{ cmd }}</code>
           </p>
           <p class="muted runtime-hint">
-            기본 제공 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (AI 생성)
-            · 멘션(<code>@봇 요청</code>)과 <code>!명령</code>은 Discord Developer Portal의 Message Content Intent 활성화 시 동작합니다.
+            기본 제공 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (AI 생성)<br />
+            • <strong>Privileged Intent 설정 경로</strong>: Discord Developer Portal → 내 애플리케이션 → 왼쪽 <strong>봇(Bot)</strong> → 아래쪽
+            <strong>Privileged Gateway Intents</strong>에서 <code>SERVER MEMBERS INTENT</code>(멤버 조회·역할·강퇴)와
+            <code>MESSAGE CONTENT INTENT</code>(<code>@봇</code> 멘션·<code>!명령</code>)를 켜고 <strong>변경 사항 저장</strong> 클릭<br />
+            • ⚠️ 봇은 백엔드 서버(<code>runserver</code>) 프로세스 안에서 동작하므로 서버 터미널을 끄면 Discord 봇도 오프라인이 됩니다.
           </p>
-          <p v-if="botStore.myBot.last_error" class="warn-text">{{ botStore.myBot.last_error }}</p>
+          <div v-if="botStore.myBot.last_error" class="last-error-box" :class="botStore.myBot.connection_status === 'error' ? 'err-box' : 'warn-box'">
+            <div class="last-error-head">
+              <strong>{{ botStore.myBot.connection_status === 'error' ? '연결 오류 안내' : '연결 모드 안내' }}</strong>
+              <span class="muted">{{ formatDate(botStore.myBot.updated_at) }}</span>
+            </div>
+            <p>{{ botStore.myBot.last_error }}</p>
+          </div>
         </div>
 
         <p v-if="statusMsg" class="ok-msg">{{ statusMsg }}</p>
         <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
         <div>
-          <button type="submit" class="btn btn-primary">봇 정보 저장</button>
+          <button type="submit" class="btn btn-primary">봇 설정 저장 (연결 안 함)</button>
         </div>
       </form>
     </div>
@@ -170,7 +204,7 @@
                 :disabled="execLoadingId === item.id || !botStore.myBot?.runtime?.is_running"
                 @click="handleWebExecute(item)"
               >
-                {{ execLoadingId === item.id ? '실행 중...' : '⚡ Discord 실실행' }}
+                {{ execLoadingId === item.id ? '실행 중...' : '⚡ Discord에서 실행' }}
               </button>
               <button type="button" class="btn btn-soft btn-sm" @click="openDryRun(item.skill.id, item.skill.name)">
                 시뮬레이션
@@ -294,6 +328,7 @@ const ownerDiscordId = ref('')
 const botToken = ref('')
 const statusMsg = ref('')
 const errorMsg = ref('')
+const showTokenHelp = ref(false)
 const runtimeLoading = ref(false)
 const execLoadingId = ref<number | null>(null)
 const dryRunSkill = ref<SkillDetail | null>(null)
@@ -325,7 +360,10 @@ onMounted(async () => {
 })
 
 function extractErrDetail(err: unknown, fallback: string): string {
-  const axiosErr = err as AxiosError<{ detail?: string }>
+  const axiosErr = err as AxiosError<{ detail?: string; bot_token?: string[] }>
+  if (axiosErr.response?.data?.bot_token?.length) {
+    return axiosErr.response.data.bot_token[0]
+  }
   return axiosErr.response?.data?.detail || fallback
 }
 
@@ -546,6 +584,68 @@ label {
 .runtime-hint {
   margin: 8px 0 0;
   font-size: 0.8rem;
+  line-height: 1.5;
+}
+.token-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.token-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.info-icon-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.help-card {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  font-size: 0.85rem;
+}
+.help-card ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.help-card p {
+  margin: 4px 0 0;
+}
+.last-error-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.last-error-box p {
+  margin: 4px 0 0;
+}
+.last-error-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.warn-box {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+}
+.err-box {
+  background: #fef2f2;
+  border: 1px solid #ef4444;
+  color: #991b1b;
 }
 .cmd-chip {
   display: inline-block;

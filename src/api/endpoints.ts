@@ -37,6 +37,7 @@ export interface SkillPayload {
   steps: SkillStep[]
   source_type?: 'collected' | 'ai_generated'
   source_url?: string | null
+  is_public?: boolean
 }
 
 export const skillApi = {
@@ -60,6 +61,11 @@ export const skillApi = {
     required_tools?: string[]
     risk_level?: string
   }) => apiClient.post<PublishCheckResponse>('/api/skills/publish-check/', payload),
+  publishSkill: (id: number) =>
+    apiClient.post<{ skill: SkillDetail; warnings: PublishCheckResponse['warnings'] }>(
+      `/api/skills/${id}/publish/`,
+      {},
+    ),
 }
 
 export const botApi = {
