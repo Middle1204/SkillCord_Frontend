@@ -66,6 +66,7 @@
         </div>
 
         <div>
+          <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
           <button type="submit" class="btn btn-primary" :disabled="loading">
             {{ loading ? '추천 계산 중...' : '맞춤 Skill 추천 받기' }}
           </button>
@@ -117,6 +118,7 @@ const excludeHighRisk = ref(false)
 const items = ref<RecommendationItem[]>([])
 const loading = ref(false)
 const hasSearched = ref(false)
+const errorMsg = ref('')
 
 function toggleCategory(slug: string) {
   if (selectedCategories.value.includes(slug)) {
@@ -129,6 +131,7 @@ function toggleCategory(slug: string) {
 async function handleSurvey() {
   loading.value = true
   hasSearched.value = true
+  errorMsg.value = ''
   try {
     const { data } = await recommendApi.submitSurvey({
       purpose: purpose.value,
@@ -137,6 +140,9 @@ async function handleSurvey() {
       exclude_high_risk: excludeHighRisk.value,
     })
     items.value = data
+  } catch {
+    items.value = []
+    errorMsg.value = '추천 결과를 불러오는 중 오류가 발생했습니다.'
   } finally {
     loading.value = false
   }
@@ -146,9 +152,13 @@ async function switchToPersonal() {
   activeTab.value = 'personal'
   loading.value = true
   hasSearched.value = true
+  errorMsg.value = ''
   try {
     const { data } = await recommendApi.getPersonal()
     items.value = data
+  } catch {
+    items.value = []
+    errorMsg.value = '개인화 추천을 불러오는 중 오류가 발생했습니다.'
   } finally {
     loading.value = false
   }
