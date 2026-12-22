@@ -2,10 +2,10 @@
   <div v-if="botStore.recommendedNext.length" class="card next-rec-panel">
     <div class="next-rec-head">
       <div>
-        <h3>방금 장착한 Skill과 같이 쓰기 좋은 추천</h3>
-        <p class="muted">아직 내 봇에 장착하지 않은 유사 Skill {{ botStore.recommendedNext.length }}선</p>
+        <h3>함께 쓰기 좋은 스킬</h3>
+        <p class="muted">아직 장착하지 않은 유사 스킬 {{ botStore.recommendedNext.length }}개</p>
       </div>
-      <button type="button" class="btn btn-outline btn-sm" @click="botStore.clearRecommendedNext">
+      <button type="button" class="btn btn-ghost btn-sm" @click="botStore.clearRecommendedNext">
         닫기
       </button>
     </div>
@@ -34,7 +34,7 @@ onUnmounted(() => {
 .next-rec-panel {
   margin-top: 20px;
   margin-bottom: 20px;
-  border-color: var(--teal);
+  border-color: var(--success-border);
   background: var(--surface);
 }
 .next-rec-head {
@@ -45,17 +45,19 @@ onUnmounted(() => {
   margin-bottom: 14px;
 }
 .next-rec-head h3 {
-  margin: 0 0 4px;
-  font-size: 1.05rem;
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 .next-rec-head p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 .reason {
-  margin: 6px 0 0;
+  margin: 6px 2px 0;
   font-size: 0.82rem;
-  color: var(--teal);
-  font-weight: 600;
+  color: var(--success-fg);
+  font-weight: 500;
 }
 </style>

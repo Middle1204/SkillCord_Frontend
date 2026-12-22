@@ -1,17 +1,17 @@
 <template>
-  <div v-if="steps.length" class="pipeline">
-    <div
+  <ol v-if="steps.length" class="pipeline">
+    <li
       v-for="(step, idx) in steps"
       :key="`${step.tool}-${idx}`"
       class="step-item"
       :class="{ approval: step.tool === 'request_user_approval' }"
     >
-      <div class="step-num">{{ step.order ?? idx + 1 }}</div>
+      <div class="step-num tabular">{{ step.order ?? idx + 1 }}</div>
       <div class="step-body">
         <div class="step-head">
-          <strong>{{ step.tool }}</strong>
+          <strong class="step-tool">{{ step.tool }}</strong>
           <span v-if="step.tool === 'request_user_approval'" class="approval-pill">
-            사용자 승인 필수 단계
+            실행 전 승인 필요
           </span>
         </div>
         <code v-if="step.args && Object.keys(step.args).length" class="step-args">
@@ -19,9 +19,9 @@
         </code>
         <span v-else class="step-empty-args">인자 없음</span>
       </div>
-    </div>
-  </div>
-  <p v-else class="muted">
+    </li>
+  </ol>
+  <p v-else class="muted empty-steps">
     {{ emptyText }}
   </p>
 </template>
@@ -35,73 +35,98 @@ withDefaults(
     emptyText?: string
   }>(),
   {
-    emptyText: '카탈로그 참고용 Skill입니다 (실행 단계 없음).',
+    emptyText: '실행 단계가 없는 참고용 스킬입니다.',
   },
 )
 </script>
 
 <style scoped>
 .pipeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
+
 .step-item {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
 }
+
 .step-item.approval {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
 }
+
 .step-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-fg);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
+  margin-top: 1px;
 }
+
 .step-item.approval .step-num {
-  background: #d97706;
+  background: var(--warning);
+  color: #ffffff;
 }
+
 .step-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
+
 .step-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
+.step-tool {
+  font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
 .approval-pill {
   font-size: 11px;
-  font-weight: 700;
-  background: #fef3c7;
-  color: #92400e;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--warning-fg);
+  border: 1px solid var(--warning-border);
+  padding: 1px 7px;
+  border-radius: 5px;
 }
+
 .step-args {
   font-size: 12px;
-  color: var(--text-muted);
   word-break: break-all;
 }
+
 .step-empty-args {
   font-size: 12px;
   color: var(--text-subtle);
+}
+
+.empty-steps {
+  margin: 0;
+  font-size: 0.9rem;
 }
 </style>

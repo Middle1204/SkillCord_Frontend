@@ -1,44 +1,50 @@
 <template>
-  <section v-if="loading" class="muted">프로필을 불러오는 중...</section>
+  <section v-if="loading" class="card profile-skel" aria-busy="true">
+    <div class="skeleton-line" style="width: 160px; height: 26px" />
+    <div class="skeleton-line" style="width: 100px; height: 14px" />
+    <div class="skeleton-line" style="width: 60%; height: 16px" />
+  </section>
   <div v-else-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
   <section v-else-if="profile" class="profile-page">
     <div class="card profile-card">
       <div class="profile-top">
         <div>
           <h1>{{ profile.nickname || profile.username }}</h1>
-          <p class="muted">@{{ profile.username }}</p>
+          <p class="muted handle">@{{ profile.username }}</p>
         </div>
         <div class="top-actions">
           <button
             v-if="isOwnProfile"
             type="button"
-            class="btn btn-outline"
+            class="btn btn-outline btn-sm"
             @click="editing = !editing"
           >
-            {{ editing ? '수정 닫기' : '내 프로필 수정' }}
+            {{ editing ? '닫기' : '프로필 수정' }}
           </button>
           <button
             v-else-if="authStore.isLogin"
             type="button"
-            class="btn"
+            class="btn btn-sm"
             :class="profile.is_following ? 'btn-outline' : 'btn-primary'"
+            :disabled="followPending"
             @click="handleFollow"
           >
-            {{ profile.is_following ? '언팔로우' : '팔로우' }}
+            <span v-if="followPending" class="spinner" />
+            {{ profile.is_following ? '팔로잉' : '팔로우' }}
           </button>
         </div>
       </div>
 
-      <p>{{ profile.bio || '자기소개가 아직 없습니다.' }}</p>
+      <p class="bio-text">{{ profile.bio || '자기소개가 아직 없습니다.' }}</p>
 
       <div v-if="profile.preferred_tags?.length" class="tag-row">
         <span v-for="tag in profile.preferred_tags" :key="tag" class="tag-chip">#{{ tag }}</span>
       </div>
 
-      <div class="stats">
+      <div class="stats tabular">
         <span>팔로워 <strong>{{ profile.followers_count }}</strong></span>
         <span>팔로잉 <strong>{{ profile.following_count }}</strong></span>
-        <span>제작한 Skill <strong>{{ authoredSkills.length }}</strong></span>
+        <span>만든 스킬 <strong>{{ authoredSkills.length }}</strong></span>
       </div>
 
       <p v-if="actionError" class="error-banner action-error">{{ actionError }}</p>
@@ -53,7 +59,7 @@
           <textarea v-model.trim="editBio" rows="3" />
         </label>
         <div v-if="categories.length">
-          <p class="label-text">관심 카테고리</p>
+          <p class="label-text">관심 분야</p>
           <div class="chip-group">
             <button
               v-for="cat in categories"
@@ -68,17 +74,20 @@
           </div>
         </div>
         <div>
-          <button type="submit" class="btn btn-primary">프로필 저장</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="saving">
+            <span v-if="saving" class="spinner" />
+            {{ saving ? '저장 중...' : '저장' }}
+          </button>
         </div>
       </form>
     </div>
 
     <div class="section">
-      <h2>제작한 Skill ({{ authoredSkills.length }})</h2>
+      <h2 class="tabular">만든 스킬 {{ authoredSkills.length }}</h2>
       <div v-if="authoredSkills.length" class="skill-grid">
         <SkillCard v-for="skill in authoredSkills" :key="skill.id" :skill="skill" />
       </div>
-      <div v-else class="empty-box">아직 공개 제작한 Skill이 없습니다.</div>
+      <div v-else class="empty-box">아직 공개한 스킬이 없습니다.</div>
     </div>
   </section>
 </template>
@@ -89,15 +98,19 @@ import { useRoute } from 'vue-router'
 import { authApi, skillApi } from '@/api/endpoints'
 import SkillCard from '@/components/SkillCard.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import type { Category, SkillSummary, UserProfile } from '@/types/api'
 
 const route = useRoute()
 const authStore = useAuthStore()
+const uiStore = useUiStore()
 
 const profile = ref<UserProfile | null>(null)
 const authoredSkills = ref<SkillSummary[]>([])
 const categories = ref<Category[]>([])
 const loading = ref(false)
+const saving = ref(false)
+const followPending = ref(false)
 const errorMsg = ref('')
 const actionError = ref('')
 
@@ -145,6 +158,7 @@ function toggleEditTag(slug: string) {
 }
 
 async function saveProfile() {
+  saving.value = true
   actionError.value = ''
   try {
     const { data } = await authApi.updateMe({
@@ -155,13 +169,17 @@ async function saveProfile() {
     profile.value = data
     authStore.user = data
     editing.value = false
+    uiStore.toast('프로필을 저장했습니다.', 'success')
   } catch {
-    actionError.value = '프로필 저장 중 오류가 발생했습니다.'
+    actionError.value = '프로필 저장에 실패했습니다.'
+  } finally {
+    saving.value = false
   }
 }
 
 async function handleFollow() {
   if (!profile.value) return
+  followPending.value = true
   actionError.value = ''
   try {
     const { data } = await authApi.toggleFollow(profile.value.username)
@@ -171,7 +189,9 @@ async function handleFollow() {
       followers_count: data.followers_count,
     }
   } catch {
-    actionError.value = '팔로우 처리 중 오류가 발생했습니다.'
+    actionError.value = '팔로우 처리에 실패했습니다.'
+  } finally {
+    followPending.value = false
   }
 }
 
@@ -180,34 +200,64 @@ onMounted(loadProfile)
 </script>
 
 <style scoped>
-.profile-card {
-  margin-bottom: 28px;
+.profile-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
+
+.profile-card {
+  margin-bottom: 24px;
+  padding: 24px;
+}
+
 .profile-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
 }
+
 .profile-top h1 {
   margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.025em;
 }
+
+.handle {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+}
+
+.bio-text {
+  margin: 14px 0 12px;
+  color: var(--text-muted);
+}
+
 .tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 12px;
 }
+
 .stats {
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
   margin-top: 12px;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
 }
+
+.stats strong {
+  color: var(--text);
+}
+
 .action-error {
   margin-top: 12px;
 }
+
 .edit-form {
   margin-top: 20px;
   padding-top: 16px;
@@ -216,32 +266,53 @@ onMounted(loadProfile)
   flex-direction: column;
   gap: 12px;
 }
+
 label,
 .label-text {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   margin: 0;
 }
+
 .chip-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 7px;
+  margin-top: 6px;
 }
+
 .select-chip {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  font-size: 0.85rem;
-  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
 }
+
+.select-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.select-chip:active {
+  transform: scale(0.97);
+}
+
 .select-chip.active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-fg);
   border-color: var(--primary);
+}
+
+.section h2 {
+  margin: 0 0 14px;
+  font-size: 1.12rem;
+  font-weight: 700;
 }
 </style>

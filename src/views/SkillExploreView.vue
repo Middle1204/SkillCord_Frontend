@@ -2,28 +2,37 @@
   <section>
     <div class="page-header">
       <div>
-        <h1>Skill 마켓 탐색</h1>
-        <p class="muted">총 {{ totalCount }}개의 공개 및 AI 생성 Skill을 검색할 수 있습니다.</p>
+        <h1>스킬 마켓</h1>
+        <p class="muted tabular">공개·AI 생성 스킬 {{ totalCount }}개</p>
       </div>
-      <RouterLink to="/agent/create" class="btn btn-primary">+ AI로 새 Skill 만들기</RouterLink>
+      <RouterLink to="/agent/create" class="btn btn-primary">
+        <AppIcon name="plus" :size="15" />
+        AI로 만들기
+      </RouterLink>
     </div>
 
-    <div class="mode-tabs">
+    <div class="mode-tabs" role="tablist">
       <button
         type="button"
+        role="tab"
         class="mode-tab"
         :class="{ active: searchMode === 'catalog' }"
+        :aria-selected="searchMode === 'catalog'"
         @click="switchMode('catalog')"
       >
-        카탈로그 · 태그 필터
+        <AppIcon name="search" :size="14" />
+        필터 검색
       </button>
       <button
         type="button"
+        role="tab"
         class="mode-tab"
         :class="{ active: searchMode === 'hub' }"
+        :aria-selected="searchMode === 'hub'"
         @click="switchMode('hub')"
       >
-        ✨ AI 자연어 허브 검색
+        <AppIcon name="sparkles" :size="14" />
+        문장으로 찾기
       </button>
     </div>
 
@@ -32,21 +41,21 @@
         <input
           v-model.trim="keyword"
           type="text"
-          placeholder="Skill 이름, 설명, 한글 #태그 검색 (예: 강퇴, 환영, role)"
+          placeholder="이름, 설명, 태그 검색 (예: 강퇴, 환영, role)"
         />
-        <select v-model="selectedCategory">
+        <select v-model="selectedCategory" aria-label="카테고리 필터">
           <option value="">전체 카테고리</option>
           <option v-for="cat in categories" :key="cat.id" :value="cat.slug">
             {{ cat.name }}
           </option>
         </select>
-        <select v-model="selectedRisk">
+        <select v-model="selectedRisk" aria-label="위험도 필터">
           <option value="">전체 위험도</option>
-          <option value="low">안전 (low)</option>
-          <option value="medium">중간 (medium)</option>
-          <option value="high">고위험 (high)</option>
+          <option value="low">안전</option>
+          <option value="medium">중위험</option>
+          <option value="high">고위험</option>
         </select>
-        <select v-model="ordering">
+        <select v-model="ordering" aria-label="정렬 기준">
           <option value="-created_at">최신순</option>
           <option value="-use_count">장착순</option>
           <option value="-avg_rating">평점순</option>
@@ -57,22 +66,31 @@
         <input
           v-model.trim="keyword"
           type="text"
-          placeholder="원하는 기능을 자연어로 입력해 보세요 (예: 신입 오래된 사람 정리하는 거)"
+          placeholder="원하는 기능을 문장으로 적어보세요 (예: 오래된 신입 멤버 정리)"
         />
-        <button type="submit" class="btn btn-primary">자연어 검색</button>
+        <button type="submit" class="btn btn-primary" :disabled="loading">
+          <span v-if="loading" class="spinner" />
+          <AppIcon v-else name="search" :size="15" />
+          찾기
+        </button>
       </div>
+
       <div v-if="searchMode === 'catalog'" class="filter-bottom">
         <label class="inline-check">
           <input v-model="executableOnly" type="checkbox" />
-          Discord 즉시 실행 가능한 Skill만 보기
+          <span>바로 실행 가능한 스킬만 보기</span>
         </label>
         <div class="filter-actions">
-          <button type="button" class="btn btn-outline" @click="resetFilters">초기화</button>
-          <button type="submit" class="btn btn-primary">검색 적용</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">초기화</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="loading">
+            <span v-if="loading" class="spinner" />
+            적용
+          </button>
         </div>
       </div>
+
       <div v-else class="hub-hint-row">
-        <span class="muted">로그인 시 이미 내 봇에 장착된 Skill은 자동으로 제외됩니다.</span>
+        <span class="muted">로그인하면 내 봇에 이미 있는 스킬은 빼고 보여줍니다.</span>
         <div class="hub-examples">
           <button
             v-for="sample in HUB_SAMPLES"
@@ -88,22 +106,22 @@
     </form>
 
     <div v-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
-    <p v-else-if="loading" class="muted">Skill 카탈로그를 불러오는 중...</p>
+    <SkillCardSkeleton v-else-if="loading" :count="12" />
     <template v-else-if="searchMode === 'hub'">
       <div v-if="!hubSearched" class="empty-box">
-        찾고 싶은 자동화 기능을 문장으로 입력해 보세요. (상위 10개 유사 Skill을 추천해 드립니다.)
+        찾고 싶은 자동화를 문장으로 입력하면 비슷한 스킬 최대 10개를 골라줍니다.
       </div>
       <div v-else-if="!hubResults.length" class="empty-box">
-        자연어 조건과 일치하는 미장착 Skill을 찾지 못했습니다. 키워드 필터도 이용해 보세요.
+        조건과 맞는 미장착 스킬을 찾지 못했습니다. 필터 검색도 이용해 보세요.
       </div>
       <div v-else class="skill-grid">
         <div v-for="item in hubResults" :key="item.skill.id" class="hub-item">
           <SkillCard :skill="item.skill" />
-          <p class="hub-reason">{{ item.reason }} · 점수 {{ item.score }}</p>
+          <p class="hub-reason tabular">{{ item.reason }} · 점수 {{ item.score }}</p>
         </div>
       </div>
     </template>
-    <div v-else-if="!skills.length" class="empty-box">조건에 맞는 Skill이 없습니다.</div>
+    <div v-else-if="!skills.length" class="empty-box">조건에 맞는 스킬이 없습니다.</div>
     <template v-else>
       <div class="skill-grid">
         <SkillCard v-for="skill in skills" :key="skill.id" :skill="skill" />
@@ -112,20 +130,22 @@
       <div class="pagination">
         <button
           type="button"
-          class="btn btn-outline"
+          class="btn btn-outline btn-sm"
           :disabled="!hasPrev"
           @click="goToPage(page - 1)"
         >
-          ← 이전
+          <AppIcon name="arrow-left" :size="14" />
+          이전
         </button>
-        <span class="page-info">Page {{ page }} / {{ totalPages }}</span>
+        <span class="page-info tabular">{{ page }} / {{ totalPages }}</span>
         <button
           type="button"
-          class="btn btn-outline"
+          class="btn btn-outline btn-sm"
           :disabled="!hasNext"
           @click="goToPage(page + 1)"
         >
-          다음 →
+          다음
+          <AppIcon name="arrow-right" :size="14" />
         </button>
       </div>
     </template>
@@ -136,7 +156,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { recommendApi, skillApi } from '@/api/endpoints'
+import AppIcon from '@/components/AppIcon.vue'
 import SkillCard from '@/components/SkillCard.vue'
+import SkillCardSkeleton from '@/components/SkillCardSkeleton.vue'
 import type { Category, RecommendationItem, SkillSummary } from '@/types/api'
 
 const PAGE_SIZE = 12
@@ -183,7 +205,7 @@ async function fetchSkills(targetPage = 1) {
     hasNext.value = Boolean(data.next)
     hasPrev.value = Boolean(data.previous)
   } catch {
-    errorMsg.value = 'Skill 목록을 불러오는 중 오류가 발생했습니다.'
+    errorMsg.value = '스킬 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
   } finally {
     loading.value = false
   }
@@ -202,7 +224,7 @@ async function fetchHubSearch() {
     const { data } = await recommendApi.hubSearch(keyword.value)
     hubResults.value = data
   } catch {
-    errorMsg.value = 'AI 자연어 허브 검색 중 오류가 발생했습니다.'
+    errorMsg.value = '문장 검색 중 오류가 발생했습니다.'
   } finally {
     loading.value = false
   }
@@ -265,70 +287,100 @@ onMounted(async () => {
 
 <style scoped>
 .mode-tabs {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   margin-bottom: 12px;
 }
+
 .mode-tab {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  padding: 8px 14px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 7px 13px;
+  border-radius: 5px;
   font-weight: 600;
+  font-size: 0.86rem;
   color: var(--text-muted);
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
+
+.mode-tab:hover {
+  color: var(--text);
+}
+
 .mode-tab.active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
 }
+
 .filter-panel {
-  margin-bottom: 24px;
+  margin-bottom: 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 16px;
 }
+
 .hub-search-row {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 10px;
 }
+
 .hub-hint-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
+
 .hub-examples {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
+
 .sample-chip {
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   color: var(--text-muted);
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
+
 .sample-chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
+
+.sample-chip:active {
+  transform: scale(0.97);
+}
+
 .hub-reason {
-  margin: 6px 4px 0;
+  margin: 6px 2px 0;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
+  font-weight: 500;
+  color: var(--accent-fg);
 }
+
 .filter-row {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 10px;
 }
+
 .filter-bottom {
   display: flex;
   flex-wrap: wrap;
@@ -336,20 +388,22 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
 }
+
 .inline-check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
 }
-.inline-check input {
-  width: auto;
-}
+
 .filter-actions {
   display: flex;
   gap: 8px;
 }
+
 .pagination {
   display: flex;
   justify-content: center;
@@ -357,10 +411,13 @@ onMounted(async () => {
   gap: 16px;
   margin-top: 28px;
 }
+
 .page-info {
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-muted);
 }
+
 @media (max-width: 820px) {
   .filter-row {
     grid-template-columns: 1fr;
