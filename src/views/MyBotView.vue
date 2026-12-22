@@ -2,174 +2,149 @@
   <section class="my-bot-page">
     <div class="page-header">
       <div>
-        <h1>내 봇 스튜디오 & 실시간 Discord 제어</h1>
-        <p class="muted">
-          봇 토큰은 Fernet으로 암호화 저장되며, 웹 패널에서 바로 Discord 봇을 실행·명령어 동기화·Skill 실행할 수 있습니다.
-        </p>
+        <h1>내 봇</h1>
+        <p class="muted">Discord 봇 연결 상태와 장착된 스킬을 한곳에서 관리합니다.</p>
       </div>
       <div class="header-actions">
-        <RouterLink to="/agent/create" class="btn btn-primary">+ AI Skill 생성</RouterLink>
-        <RouterLink to="/skills" class="btn btn-soft">+ 마켓 탐색</RouterLink>
+        <RouterLink to="/agent/create" class="btn btn-primary btn-sm">
+          <AppIcon name="plus" :size="14" />
+          AI 만들기
+        </RouterLink>
+        <RouterLink to="/skills" class="btn btn-outline btn-sm">
+          마켓 보기
+        </RouterLink>
       </div>
     </div>
 
-    <div class="card bot-card">
-      <div class="card-head">
-        <h2>내 Discord 봇 설정 & 연결 제어</h2>
-        <button
-          v-if="botStore.myBot"
-          type="button"
-          class="btn btn-danger btn-sm"
-          @click="handleDeleteBot"
-        >
-          봇 연결 삭제
-        </button>
-      </div>
-
-      <form class="bot-form" @submit.prevent="handleSaveBot">
-        <div class="form-grid-3">
-          <label>
-            봇 이름
-            <input v-model.trim="botName" type="text" placeholder="예: MyServerHelper" required />
-          </label>
-          <label>
-            Discord 서버(Guild) ID
-            <input v-model.trim="guildId" type="text" placeholder="예: 123456789012345678 (권장)" />
-          </label>
-          <label>
-            내 Discord 사용자 ID (선택)
-            <input v-model.trim="ownerDiscordId" type="text" placeholder="승인/생성 권한용 본인 Discord ID" />
-          </label>
+    <div v-if="botStore.myBot" class="card runtime-card">
+      <div class="runtime-head">
+        <div class="runtime-identity">
+          <span
+            class="runtime-badge"
+            :class="{ online: botStore.myBot.runtime?.is_running }"
+          >
+            <span
+              class="status-dot"
+              :class="{ online: botStore.myBot.runtime?.is_running }"
+            />
+            {{ botStore.myBot.runtime?.is_running ? '온라인' : '오프라인' }}
+          </span>
+          <strong class="runtime-name">{{ botStore.myBot.name }}</strong>
+          <span v-if="botStore.myBot.runtime?.bot_user || botStore.myBot.discord_username" class="muted runtime-user">
+            {{ botStore.myBot.runtime?.bot_user || botStore.myBot.discord_username }}
+          </span>
         </div>
-        <div class="token-field">
-          <div class="token-label-row">
-            <span>Discord Bot Token (Write-Only 암호화 저장)</span>
+
+        <div class="runtime-actions">
+          <button
+            v-if="!botStore.myBot.runtime?.is_running"
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="runtimeAction !== null || !botStore.myBot.has_token"
+            @click="handleStartBot"
+          >
+            <span v-if="runtimeAction === 'start'" class="spinner" />
+            <AppIcon v-else name="play" :size="14" />
+            {{ runtimeAction === 'start' ? '연결 중...' : '연결' }}
+          </button>
+          <template v-else>
             <button
               type="button"
-              class="info-icon-btn"
-              title="봇 토큰 받는 방법 보기"
-              @click="showTokenHelp = !showTokenHelp"
+              class="btn btn-outline btn-sm"
+              :disabled="runtimeAction !== null"
+              @click="handleSyncCommands"
             >
-              ⓘ 토큰 받는 방법
+              <span v-if="runtimeAction === 'sync'" class="spinner" />
+              <AppIcon v-else name="refresh" :size="14" />
+              {{ runtimeAction === 'sync' ? '동기화 중...' : '명령어 동기화' }}
             </button>
-          </div>
-          <input
-            v-model.trim="botToken"
-            type="password"
-            placeholder="새 토큰 등록 또는 변경 시에만 입력하세요 (점 . 으로 나뉜 3부분 토큰)"
-          />
-          <div v-if="showTokenHelp" class="help-card">
-            <strong>봇 토큰 받는 방법</strong>
-            <ol>
-              <li>
-                <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">
-                  Discord Developer Portal
-                </a>
-                접속 → 내 애플리케이션 선택 (없으면 「신규 애플리케이션」으로 생성)
-              </li>
-              <li>왼쪽 메뉴 <strong>봇(Bot)</strong> 클릭</li>
-              <li><strong>토큰 초기화(Reset Token)</strong> → <strong>복사(Copy)</strong> 버튼으로 복사해 위 입력칸에 붙여넣기</li>
-            </ol>
-            <p class="warn-text">⚠️ General Information의 Application ID·Public Key, OAuth2의 Client Secret은 봇 토큰이 아닙니다.</p>
-            <p class="muted">⚠️ 토큰은 초기화 직후 한 번만 보이며, 다시 초기화하면 이전 토큰은 사용할 수 없습니다.</p>
-          </div>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              :disabled="runtimeAction !== null"
+              @click="handleStopBot"
+            >
+              <span v-if="runtimeAction === 'stop'" class="spinner" />
+              <AppIcon v-else name="stop" :size="14" />
+              {{ runtimeAction === 'stop' ? '중지 중...' : '중지' }}
+            </button>
+          </template>
         </div>
+      </div>
 
-        <div v-if="botStore.myBot" class="runtime-box">
-          <div class="runtime-head">
-            <div>
-              <span class="runtime-badge" :class="{ online: botStore.myBot.runtime?.is_running }">
-                {{ botStore.myBot.runtime?.is_running ? '🟢 Discord 온라인' : '⚪ 오프라인' }}
-              </span>
-              <span v-if="botStore.myBot.has_token" class="muted token-inline">
-                토큰: <code>{{ botStore.myBot.token_preview }}</code>
-              </span>
-              <span v-if="botStore.myBot.runtime?.bot_user || botStore.myBot.discord_username" class="muted token-inline">
-                · 계정: <strong>{{ botStore.myBot.runtime?.bot_user || botStore.myBot.discord_username }}</strong>
-              </span>
-            </div>
-            <div class="runtime-actions">
-              <button
-                v-if="!botStore.myBot.runtime?.is_running"
-                type="button"
-                class="btn btn-primary btn-sm"
-                :disabled="runtimeLoading || !botStore.myBot.has_token"
-                @click="handleStartBot"
-              >
-                {{ runtimeLoading ? '연결 중...' : '▶ 봇 연결(실행)' }}
-              </button>
-              <template v-else>
-                <button
-                  type="button"
-                  class="btn btn-soft btn-sm"
-                  :disabled="runtimeLoading"
-                  @click="handleSyncCommands"
-                >
-                  ↻ 명령어 동기화
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  :disabled="runtimeLoading"
-                  @click="handleStopBot"
-                >
-                  ■ 봇 중지
-                </button>
-              </template>
-            </div>
-          </div>
-
-          <p v-if="botStore.myBot.runtime?.guilds?.length" class="runtime-meta">
-            연결된 서버: {{ botStore.myBot.runtime.guilds.map((g) => `${g.name} (${g.id})`).join(', ') }}
-          </p>
-          <p v-if="botStore.myBot.runtime?.synced_commands?.length" class="runtime-meta">
-            사용 가능한 Discord 명령:
+      <div v-if="botStore.myBot.runtime?.guilds?.length || botStore.myBot.runtime?.synced_commands?.length" class="runtime-meta-grid">
+        <p v-if="botStore.myBot.runtime?.guilds?.length" class="runtime-meta">
+          <span class="meta-key">연결 서버</span>
+          <span>{{ botStore.myBot.runtime.guilds.map((g) => g.name).join(', ') }}</span>
+        </p>
+        <p v-if="botStore.myBot.runtime?.synced_commands?.length" class="runtime-meta">
+          <span class="meta-key">슬래시 명령</span>
+          <span class="cmd-list">
             <code v-for="cmd in botStore.myBot.runtime.synced_commands" :key="cmd" class="cmd-chip">/{{ cmd }}</code>
-          </p>
-          <p class="muted runtime-hint">
-            기본 제공 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (AI 생성)<br />
-            • <strong>Privileged Intent 설정 경로</strong>: Discord Developer Portal → 내 애플리케이션 → 왼쪽 <strong>봇(Bot)</strong> → 아래쪽
-            <strong>Privileged Gateway Intents</strong>에서 <code>SERVER MEMBERS INTENT</code>(멤버 조회·역할·강퇴)와
-            <code>MESSAGE CONTENT INTENT</code>(<code>@봇</code> 멘션·<code>!명령</code>)를 켜고 <strong>변경 사항 저장</strong> 클릭<br />
-            • ⚠️ 봇은 백엔드 서버(<code>runserver</code>) 프로세스 안에서 동작하므로 서버 터미널을 끄면 Discord 봇도 오프라인이 됩니다.
-          </p>
-          <div v-if="botStore.myBot.last_error" class="last-error-box" :class="botStore.myBot.connection_status === 'error' ? 'err-box' : 'warn-box'">
-            <div class="last-error-head">
-              <strong>{{ botStore.myBot.connection_status === 'error' ? '연결 오류 안내' : '연결 모드 안내' }}</strong>
-              <span class="muted">{{ formatDate(botStore.myBot.updated_at) }}</span>
-            </div>
-            <p>{{ botStore.myBot.last_error }}</p>
-          </div>
-        </div>
+          </span>
+        </p>
+      </div>
 
-        <p v-if="statusMsg" class="ok-msg">{{ statusMsg }}</p>
-        <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
-        <div>
-          <button type="submit" class="btn btn-primary">봇 설정 저장 (연결 안 함)</button>
+      <div
+        v-if="botStore.myBot.last_error"
+        class="last-error-box"
+        :class="botStore.myBot.connection_status === 'error' ? 'err-box' : 'warn-box'"
+      >
+        <div class="last-error-head">
+          <strong>{{ botStore.myBot.connection_status === 'error' ? '연결 오류' : '연결 안내' }}</strong>
+          <span class="tabular">{{ formatDate(botStore.myBot.updated_at) }}</span>
         </div>
-      </form>
+        <p>{{ botStore.myBot.last_error }}</p>
+      </div>
+
+      <details class="intent-details">
+        <summary>
+          <AppIcon name="info" :size="14" />
+          기본 명령어 및 Discord 권한 안내
+          <AppIcon name="chevron-down" :size="14" class="chev" />
+        </summary>
+        <div class="intent-body">
+          <p>기본 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (AI 생성)</p>
+          <p>
+            멘션·멤버 조회 기능을 쓰려면 Discord Developer Portal → <strong>Bot</strong> →
+            <strong>Privileged Gateway Intents</strong>에서 <code>SERVER MEMBERS INTENT</code>,
+            <code>MESSAGE CONTENT INTENT</code>를 켜고 저장해 주세요.
+          </p>
+          <p class="muted">백엔드 서버 프로세스가 종료되면 봇도 함께 오프라인으로 전환됩니다.</p>
+        </div>
+      </details>
     </div>
 
     <div v-if="execFeedback" class="card exec-result-card">
       <div class="card-head">
-        <h3>⚡ 실행 결과 ({{ execFeedback.skillName }} · {{ execFeedback.guild_name }})</h3>
-        <button type="button" class="btn btn-outline btn-sm" @click="execFeedback = null">닫기</button>
+        <div class="exec-head-title">
+          <AppIcon name="zap" :size="16" />
+          <h3>실행 결과 · {{ execFeedback.skillName }}</h3>
+          <span class="muted">({{ execFeedback.guild_name }})</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" @click="execFeedback = null">닫기</button>
       </div>
-      <p :class="execFeedback.status === 'success' ? 'ok-msg' : 'warn-text'">
-        [{{ execFeedback.status }}] {{ execFeedback.summary }}
+      <p :class="execFeedback.status === 'success' ? 'ok-banner' : 'warn-banner'">
+        {{ execFeedback.summary }}
       </p>
       <ul v-if="execFeedback.step_results.length" class="step-log-list">
         <li v-for="(step, idx) in execFeedback.step_results" :key="idx">
-          <code>{{ step.order }}. {{ step.tool }}</code> — {{ step.detail }} ({{ step.status }})
+          <code>{{ step.order }}. {{ step.tool }}</code>
+          <span>{{ step.detail }}</span>
+          <span class="muted">({{ step.status }})</span>
         </li>
       </ul>
     </div>
 
     <div class="card board-card">
-      <h2>장착된 Skill 목록 ({{ botStore.installedSkills.length }})</h2>
-      <div v-if="botStore.loading" class="muted">불러오는 중...</div>
+      <div class="card-head">
+        <h2 class="tabular">장착된 스킬 {{ botStore.installedSkills.length }}</h2>
+      </div>
+      <div v-if="botStore.loading" class="skeleton-list">
+        <div v-for="n in 3" :key="n" class="skeleton-line" style="height: 60px; border-radius: 8px" />
+      </div>
       <div v-else-if="!botStore.installedSkills.length" class="empty-box">
-        아직 장착된 Skill이 없습니다. Skill 마켓이나 AI 생성기에서 Skill을 추가해 보세요.
+        장착된 스킬이 없습니다. 마켓이나 AI 만들기에서 추가해 보세요.
       </div>
 
       <div v-else class="installed-list">
@@ -182,7 +157,7 @@
                 </RouterLink>
                 <RiskBadge :level="item.skill.risk_level" />
                 <span class="status-pill" :class="{ enabled: item.is_enabled }">
-                  {{ item.is_enabled ? '활성화' : '중지됨' }}
+                  {{ item.is_enabled ? '사용 중' : '꺼짐' }}
                 </span>
                 <code v-if="item.skill.is_executable" class="cmd-chip">
                   /{{ item.effective_command_name }}
@@ -194,9 +169,6 @@
             </div>
 
             <div class="item-actions">
-              <button type="button" class="btn btn-outline btn-sm" @click="toggleConfigEditor(item)">
-                ⚙ 명령·설정
-              </button>
               <button
                 v-if="item.skill.is_executable"
                 type="button"
@@ -204,19 +176,43 @@
                 :disabled="execLoadingId === item.id || !botStore.myBot?.runtime?.is_running"
                 @click="handleWebExecute(item)"
               >
-                {{ execLoadingId === item.id ? '실행 중...' : '⚡ Discord에서 실행' }}
-              </button>
-              <button type="button" class="btn btn-soft btn-sm" @click="openDryRun(item.skill.id, item.skill.name)">
-                시뮬레이션
+                <span v-if="execLoadingId === item.id" class="spinner" />
+                <AppIcon v-else name="zap" :size="14" />
+                {{ execLoadingId === item.id ? '실행 중...' : '실행' }}
               </button>
               <button
                 type="button"
                 class="btn btn-outline btn-sm"
+                @click="toggleConfigEditor(item)"
+              >
+                <AppIcon name="settings" :size="14" />
+                설정
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                :disabled="dryRunLoadingId === item.skill.id"
+                @click="openDryRun(item.skill.id, item.skill.name)"
+              >
+                <span v-if="dryRunLoadingId === item.skill.id" class="spinner" />
+                미리보기
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                :disabled="togglingId === item.id"
                 @click="handleToggleSkill(item)"
               >
+                <span v-if="togglingId === item.id" class="spinner" />
                 {{ item.is_enabled ? '끄기' : '켜기' }}
               </button>
-              <button type="button" class="btn btn-danger btn-sm" @click="handleRemoveSkill(item)">
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                :disabled="removingId === item.id"
+                @click="handleRemoveSkill(item)"
+              >
+                <span v-if="removingId === item.id" class="spinner" />
                 제거
               </button>
             </div>
@@ -229,7 +225,7 @@
           >
             <div class="form-grid-4">
               <label>
-                명령어 별칭 (영문/숫자/_)
+                명령어 별칭
                 <input
                   v-model.trim="configDraft.command_name"
                   type="text"
@@ -238,75 +234,177 @@
                 />
               </label>
               <label>
-                대상 채널 ID (선택)
+                대상 채널 ID
                 <input
                   v-model.trim="configDraft.channel_id"
                   type="text"
-                  placeholder="비우면 현재/기본 채널"
+                  placeholder="비우면 현재 채널"
                 />
               </label>
               <label>
-                역할 이름 (role_name)
+                역할 이름
                 <input
                   v-model.trim="configDraft.role_name"
                   type="text"
-                  placeholder="예: 신입, 정회원"
+                  placeholder="예: 신입"
                 />
               </label>
               <label>
-                대상 멤버 ID (user_id)
+                대상 멤버 ID
                 <input
                   v-model.trim="configDraft.user_id"
                   type="text"
-                  placeholder="특정 멤버 지정 시 입력"
+                  placeholder="특정 멤버 지정 시"
                 />
               </label>
             </div>
             <div class="config-actions">
-              <button type="submit" class="btn btn-primary btn-sm">설정 저장 및 명령어 동기화</button>
-              <button type="button" class="btn btn-outline btn-sm" @click="editingConfigId = null">닫기</button>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="savingConfigId === item.id">
+                <span v-if="savingConfigId === item.id" class="spinner" />
+                {{ savingConfigId === item.id ? '저장 중...' : '저장 및 동기화' }}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="editingConfigId = null">
+                닫기
+              </button>
             </div>
           </form>
         </article>
       </div>
     </div>
 
+    <div class="card bot-card">
+      <div class="card-head">
+        <h2>봇 연결 설정</h2>
+        <button
+          v-if="botStore.myBot"
+          type="button"
+          class="btn btn-danger btn-sm"
+          :disabled="deletingBot"
+          @click="handleDeleteBot"
+        >
+          <span v-if="deletingBot" class="spinner" />
+          <AppIcon v-else name="trash" :size="14" />
+          봇 삭제
+        </button>
+      </div>
+
+      <form class="bot-form" @submit.prevent="handleSaveBot">
+        <div class="form-grid-3">
+          <label>
+            봇 이름
+            <input v-model.trim="botName" type="text" placeholder="예: MyServerHelper" required />
+          </label>
+          <label>
+            Discord 서버 ID (권장)
+            <input v-model.trim="guildId" type="text" placeholder="예: 123456789012345678" />
+          </label>
+          <label>
+            내 Discord 사용자 ID (선택)
+            <input v-model.trim="ownerDiscordId" type="text" placeholder="승인 권한 확인용" />
+          </label>
+        </div>
+
+        <div class="token-field">
+          <div class="token-label-row">
+            <span>Discord 봇 토큰</span>
+            <span v-if="botStore.myBot?.has_token" class="token-saved tabular">
+              저장됨 · <code>{{ botStore.myBot.token_preview }}</code>
+            </span>
+            <button
+              type="button"
+              class="help-link-btn"
+              @click="showTokenHelp = !showTokenHelp"
+            >
+              <AppIcon name="info" :size="13" />
+              발급 방법
+            </button>
+          </div>
+          <input
+            v-model.trim="botToken"
+            type="password"
+            placeholder="처음 등록하거나 교체할 때만 입력하세요"
+          />
+          <p class="field-hint">토큰은 서버에 암호화해 저장되며 저장 후 다시 노출되지 않습니다.</p>
+
+          <div v-if="showTokenHelp" class="help-card">
+            <strong>토큰 발급 순서</strong>
+            <ol>
+              <li>
+                <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">
+                  Discord Developer Portal
+                </a>
+                에서 애플리케이션 선택 (없으면 새로 생성)
+              </li>
+              <li>왼쪽 메뉴 <strong>Bot</strong> 클릭</li>
+              <li><strong>Reset Token</strong> 후 복사해 위 입력칸에 붙여넣기</li>
+            </ol>
+            <p class="muted">Application ID·Public Key·Client Secret은 봇 토큰이 아닙니다.</p>
+          </div>
+        </div>
+
+        <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
+
+        <div>
+          <button type="submit" class="btn btn-primary" :disabled="savingBot">
+            <span v-if="savingBot" class="spinner" />
+            {{ savingBot ? '저장 중...' : '설정 저장' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
     <div v-if="botStore.myBot" class="card logs-card">
       <div class="card-head">
-        <h2>최근 Discord · 웹 실행 이력 ({{ botStore.logs.length }})</h2>
-        <button type="button" class="btn btn-outline btn-sm" @click="botStore.fetchLogs()">새로고침</button>
+        <h2 class="tabular">실행 이력 {{ botStore.logs.length }}</h2>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          :disabled="logsLoading"
+          @click="refreshLogs"
+        >
+          <span v-if="logsLoading" class="spinner" />
+          <AppIcon v-else name="refresh" :size="14" />
+          새로고침
+        </button>
       </div>
-      <div v-if="!botStore.logs.length" class="muted">아직 실제 실행 이력이 없습니다.</div>
+      <div v-if="!botStore.logs.length" class="muted empty-log">아직 실행 기록이 없습니다.</div>
       <div v-else class="log-list">
         <div v-for="log in botStore.logs" :key="log.id" class="log-row">
           <div class="log-top">
             <strong>{{ log.skill_name }}</strong>
-            <span class="status-pill" :class="{ enabled: log.status === 'success' }">{{ log.status }}</span>
-            <span class="muted">· {{ log.trigger_source }} · {{ log.actor_name || 'system' }}</span>
-            <span class="muted">· {{ formatDate(log.created_at) }}</span>
+            <span class="status-pill" :class="{ enabled: log.status === 'success', err: log.status === 'failed' }">
+              {{ log.status === 'success' ? '성공' : log.status === 'failed' ? '실패' : log.status }}
+            </span>
+            <span class="muted">{{ log.trigger_source }} · {{ log.actor_name || 'system' }}</span>
+            <span class="muted tabular">{{ formatDate(log.created_at) }}</span>
           </div>
           <p class="muted log-summary">{{ log.summary }}</p>
         </div>
       </div>
     </div>
 
-    <div v-if="dryRunSkill" class="modal-backdrop" @click.self="dryRunSkill = null">
-      <div class="card modal-box">
-        <div class="card-head">
-          <h3>Dry-Run 시뮬레이션: {{ dryRunSkill.name }}</h3>
-          <button type="button" class="btn btn-outline btn-sm" @click="dryRunSkill = null">닫기</button>
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="dryRunSkill" class="modal-backdrop" @click.self="dryRunSkill = null">
+          <div class="card modal-box" role="dialog" aria-modal="true">
+            <div class="card-head">
+              <h3>실행 미리보기 · {{ dryRunSkill.name }}</h3>
+              <button type="button" class="btn btn-ghost btn-sm" @click="dryRunSkill = null">
+                <AppIcon name="x" :size="16" />
+              </button>
+            </div>
+            <p class="muted modal-lead">실제 서버를 건드리지 않고 실행 순서와 승인 단계를 확인합니다.</p>
+            <StepPipeline :steps="dryRunSkill.steps" />
+            <div class="dry-run-log">
+              <p v-if="dryRunSkill.risk_level === 'high'" class="warn-banner">
+                고위험 단계가 포함되어 있어 실행 시 Discord에서 관리자 승인을 받은 뒤 진행됩니다.
+              </p>
+              <p v-else class="ok-banner">별도 승인 없이 바로 실행할 수 있는 구성입니다.</p>
+            </div>
+          </div>
         </div>
-        <p class="muted">실제 Discord 서버를 변경하지 않고 실행 순서와 승인 지점을 미리 검증합니다.</p>
-        <StepPipeline :steps="dryRunSkill.steps" />
-        <div class="dry-run-log">
-          <strong>예상 실행 결과</strong>
-          <p v-if="dryRunSkill.risk_level === 'high'" class="warn-text">
-            ⚠️ 고위험 작업 포함: 실행 시 Discord 내 관리자 승인 단계에서 멈춘 뒤 승인 후 진행됩니다.
-          </p>
-          <p v-else class="ok-msg">✅ 안전하게 자동 실행 가능한 파이프라인입니다.</p>
-        </div>
-      </div>
-    </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
 
@@ -315,22 +413,33 @@ import type { AxiosError } from 'axios'
 import { onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { skillApi } from '@/api/endpoints'
+import AppIcon from '@/components/AppIcon.vue'
 import RiskBadge from '@/components/RiskBadge.vue'
 import StepPipeline from '@/components/StepPipeline.vue'
 import { useBotStore } from '@/stores/bot'
+import { useUiStore } from '@/stores/ui'
 import type { BotInstalledSkill, SkillDetail } from '@/types/api'
 import { formatDate, parseSkillDescription } from '@/utils/skillFormat'
 
 const botStore = useBotStore()
+const uiStore = useUiStore()
+
 const botName = ref('')
 const guildId = ref('')
 const ownerDiscordId = ref('')
 const botToken = ref('')
-const statusMsg = ref('')
 const errorMsg = ref('')
 const showTokenHelp = ref(false)
-const runtimeLoading = ref(false)
+
+const savingBot = ref(false)
+const deletingBot = ref(false)
+const runtimeAction = ref<'start' | 'stop' | 'sync' | null>(null)
+const savingConfigId = ref<number | null>(null)
+const togglingId = ref<number | null>(null)
+const removingId = ref<number | null>(null)
 const execLoadingId = ref<number | null>(null)
+const dryRunLoadingId = ref<number | null>(null)
+const logsLoading = ref(false)
 const dryRunSkill = ref<SkillDetail | null>(null)
 
 const editingConfigId = ref<number | null>(null)
@@ -368,7 +477,7 @@ function extractErrDetail(err: unknown, fallback: string): string {
 }
 
 async function handleSaveBot() {
-  statusMsg.value = ''
+  savingBot.value = true
   errorMsg.value = ''
   try {
     await botStore.saveBot({
@@ -378,51 +487,52 @@ async function handleSaveBot() {
       bot_token: botToken.value || undefined,
     })
     botToken.value = ''
-    statusMsg.value = '봇 정보가 안전하게 암호화 저장되었습니다.'
+    uiStore.toast('봇 설정을 저장했습니다.', 'success')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, '봇 정보 저장에 실패했습니다. 서버 환경변수를 확인해 주세요.')
+    errorMsg.value = extractErrDetail(err, '설정을 저장하지 못했습니다. 토큰 형식을 확인해 주세요.')
+  } finally {
+    savingBot.value = false
   }
 }
 
 async function handleStartBot() {
-  runtimeLoading.value = true
-  statusMsg.value = ''
+  runtimeAction.value = 'start'
   errorMsg.value = ''
   try {
     await botStore.startBot()
-    statusMsg.value = 'Discord 봇이 온라인으로 연결되고 명령어가 동기화되었습니다!'
+    uiStore.toast('봇이 연결되고 명령어가 동기화되었습니다.', 'success')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Discord 봇 연결에 실패했습니다.')
+    const msg = extractErrDetail(err, '봇 연결에 실패했습니다.')
+    errorMsg.value = msg
+    uiStore.toast(msg, 'error')
   } finally {
-    runtimeLoading.value = false
+    runtimeAction.value = null
   }
 }
 
 async function handleStopBot() {
-  runtimeLoading.value = true
-  statusMsg.value = ''
+  runtimeAction.value = 'stop'
   errorMsg.value = ''
   try {
     await botStore.stopBot()
-    statusMsg.value = 'Discord 봇 연결이 중지되었습니다.'
+    uiStore.toast('봇 연결을 중지했습니다.', 'info')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Discord 봇 중지에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '봇 중지에 실패했습니다.'), 'error')
   } finally {
-    runtimeLoading.value = false
+    runtimeAction.value = null
   }
 }
 
 async function handleSyncCommands() {
-  runtimeLoading.value = true
-  statusMsg.value = ''
+  runtimeAction.value = 'sync'
   errorMsg.value = ''
   try {
     const cmds = await botStore.syncCommands()
-    statusMsg.value = `Discord 명령어 ${cmds.length}개 동기화 완료`
+    uiStore.toast(`명령어 ${cmds.length}개를 동기화했습니다.`, 'success')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, '명령어 동기화에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '명령어 동기화에 실패했습니다.'), 'error')
   } finally {
-    runtimeLoading.value = false
+    runtimeAction.value = null
   }
 }
 
@@ -444,52 +554,63 @@ async function saveSkillConfig(installationId: number) {
   if (configDraft.role_name) custom_config.role_name = configDraft.role_name
   if (configDraft.user_id) custom_config.user_id = configDraft.user_id
 
-  statusMsg.value = ''
-  errorMsg.value = ''
+  savingConfigId.value = installationId
   try {
     await botStore.updateSkillSettings(installationId, {
       command_name: configDraft.command_name,
       custom_config,
     })
     editingConfigId.value = null
-    statusMsg.value = 'Skill 명령어 및 설정이 저장되었습니다.'
+    uiStore.toast('스킬 설정을 저장했습니다.', 'success')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Skill 설정 저장에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '스킬 설정 저장에 실패했습니다.'), 'error')
+  } finally {
+    savingConfigId.value = null
   }
 }
 
 async function handleToggleSkill(item: BotInstalledSkill) {
-  statusMsg.value = ''
-  errorMsg.value = ''
+  togglingId.value = item.id
   try {
     await botStore.toggleSkill(item.id, !item.is_enabled)
-    statusMsg.value = `"${item.skill.name}" Skill이 ${item.is_enabled ? '중지' : '활성화'}되었습니다.`
+    uiStore.toast(`${item.skill.name} 스킬을 ${item.is_enabled ? '껐습니다.' : '켰습니다.'}`, 'info')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Skill 상태 변경에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '상태 변경에 실패했습니다.'), 'error')
+  } finally {
+    togglingId.value = null
   }
 }
 
 async function handleRemoveSkill(item: BotInstalledSkill) {
-  if (!window.confirm(`"${item.skill.name}" Skill을 내 봇에서 제거할까요?`)) return
-  statusMsg.value = ''
-  errorMsg.value = ''
+  const ok = await uiStore.confirm({
+    title: '스킬 제거',
+    message: `"${item.skill.name}" 스킬을 내 봇에서 제거할까요?`,
+    confirmText: '제거',
+    danger: true,
+  })
+  if (!ok) return
+  removingId.value = item.id
   try {
     await botStore.removeSkill(item.id)
-    statusMsg.value = `"${item.skill.name}" Skill이 제거되었습니다.`
+    uiStore.toast(`${item.skill.name} 스킬을 제거했습니다.`, 'info')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Skill 제거에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '스킬 제거에 실패했습니다.'), 'error')
+  } finally {
+    removingId.value = null
   }
 }
 
 async function handleWebExecute(item: BotInstalledSkill) {
   if (item.skill.risk_level === 'high') {
-    const ok = window.confirm(
-      `[고위험] "${item.skill.name}" Skill을 실제 연결된 Discord 서버에서 즉시 실행할까요?`,
-    )
+    const ok = await uiStore.confirm({
+      title: '고위험 스킬 즉시 실행',
+      message: `"${item.skill.name}" 스킬을 연결된 Discord 서버에서 바로 실행할까요?`,
+      confirmText: '실행',
+      danger: true,
+    })
     if (!ok) return
   }
   execLoadingId.value = item.id
-  errorMsg.value = ''
   try {
     const channelId = String(item.custom_config?.channel_id ?? '')
     const res = await botStore.executeSkill(item.id, {
@@ -503,34 +624,57 @@ async function handleWebExecute(item: BotInstalledSkill) {
       summary: res.summary,
       step_results: res.step_results,
     }
+    uiStore.toast(
+      res.status === 'success' ? '실행이 완료되었습니다.' : '실행 결과를 확인해 주세요.',
+      res.status === 'success' ? 'success' : 'warning',
+    )
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, 'Discord Skill 실행 중 오류가 발생했습니다.')
+    uiStore.toast(extractErrDetail(err, '스킬 실행 중 오류가 발생했습니다.'), 'error')
   } finally {
     execLoadingId.value = null
   }
 }
 
 async function handleDeleteBot() {
-  if (!window.confirm('등록된 봇과 장착 목록을 모두 삭제할까요?')) return
-  statusMsg.value = ''
-  errorMsg.value = ''
+  const ok = await uiStore.confirm({
+    title: '봇 삭제',
+    message: '등록된 봇과 장착된 스킬 목록을 모두 삭제할까요?',
+    confirmText: '삭제',
+    danger: true,
+  })
+  if (!ok) return
+  deletingBot.value = true
   try {
     await botStore.deleteBot()
     botName.value = ''
     guildId.value = ''
     ownerDiscordId.value = ''
-    statusMsg.value = '봇 연결이 삭제되었습니다.'
+    uiStore.toast('봇 연결 정보를 삭제했습니다.', 'info')
   } catch (err) {
-    errorMsg.value = extractErrDetail(err, '봇 삭제에 실패했습니다.')
+    uiStore.toast(extractErrDetail(err, '봇 삭제에 실패했습니다.'), 'error')
+  } finally {
+    deletingBot.value = false
+  }
+}
+
+async function refreshLogs() {
+  logsLoading.value = true
+  try {
+    await botStore.fetchLogs()
+  } finally {
+    logsLoading.value = false
   }
 }
 
 async function openDryRun(skillId: number, fallbackName: string) {
+  dryRunLoadingId.value = skillId
   try {
     const { data } = await skillApi.getSkillDetail(skillId)
     dryRunSkill.value = data
   } catch {
-    window.alert(`${fallbackName} 상세 정보를 불러오지 못했습니다.`)
+    uiStore.toast(`${fallbackName} 상세 정보를 불러오지 못했습니다.`, 'error')
+  } finally {
+    dryRunLoadingId.value = null
   }
 }
 </script>
@@ -540,185 +684,343 @@ async function openDryRun(skillId: number, fallbackName: string) {
   display: flex;
   gap: 8px;
 }
+
+.runtime-card,
 .bot-card,
 .board-card,
 .exec-result-card,
 .logs-card {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
+
 .card-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
+
 .card-head h2,
 .card-head h3 {
   margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
-.bot-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.form-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.form-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-.runtime-box {
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-}
+
 .runtime-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+}
+
+.runtime-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
+
 .runtime-badge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
   background: var(--surface-muted);
   color: var(--text-muted);
-  margin-right: 8px;
+  border: 1px solid var(--border);
 }
+
 .runtime-badge.online {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-soft);
+  color: var(--success-fg);
+  border-color: var(--success-border);
 }
+
+.runtime-name {
+  font-size: 1.02rem;
+  letter-spacing: -0.015em;
+}
+
+.runtime-user {
+  font-size: 0.86rem;
+}
+
 .runtime-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.token-inline {
-  font-size: 0.86rem;
-}
-.runtime-meta {
-  margin: 8px 0 0;
-  font-size: 0.85rem;
-}
-.runtime-hint {
-  margin: 8px 0 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-.token-field {
+
+.runtime-meta-grid {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
-.token-label-row {
+
+.runtime-meta {
+  margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
+}
+
+.meta-key {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-subtle);
+  min-width: 72px;
+}
+
+.cmd-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cmd-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid var(--accent-border);
+  font-size: 12px;
   font-weight: 600;
 }
-.info-icon-btn {
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+
+.intent-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.intent-details summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted);
   cursor: pointer;
+  user-select: none;
 }
-.help-card {
-  margin-top: 4px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  font-size: 0.85rem;
+
+.intent-details summary::-webkit-details-marker {
+  display: none;
 }
-.help-card ol {
-  margin: 6px 0;
-  padding-left: 18px;
+
+.intent-details summary:hover {
+  color: var(--text);
 }
-.help-card p {
-  margin: 4px 0 0;
+
+.intent-details[open] .chev {
+  transform: rotate(180deg);
 }
+
+.chev {
+  transition: transform 0.15s ease;
+}
+
+.intent-body {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.intent-body p {
+  margin: 0 0 4px;
+}
+
+.intent-body p:last-child {
+  margin-bottom: 0;
+}
+
 .last-error-box {
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 0.85rem;
 }
+
 .last-error-box p {
   margin: 4px 0 0;
 }
+
 .last-error-head {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
-.warn-box {
-  background: #fffbeb;
-  border: 1px solid #f59e0b;
-  color: #92400e;
-}
-.err-box {
-  background: #fef2f2;
-  border: 1px solid #ef4444;
-  color: #991b1b;
-}
-.cmd-chip {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-.ok-msg {
+
+.warn-box,
+.warn-banner {
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-fg);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 500;
   margin: 0;
-  font-size: 0.9rem;
-  color: var(--teal);
-  font-weight: 600;
 }
-.warn-text {
-  margin: 6px 0 0;
-  color: #b45309;
-  font-weight: 600;
-  font-size: 0.88rem;
+
+.err-box {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-fg);
 }
+
+.exec-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .step-log-list {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding-left: 18px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
+
+.step-log-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bot-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.form-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.token-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.token-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.token-saved {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-subtle);
+}
+
+.help-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.help-link-btn:hover {
+  background: var(--accent-soft);
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+
+.help-card {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+
+.help-card a {
+  color: var(--accent-fg);
+}
+
+.help-card ol {
+  margin: 6px 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.help-card p {
+  margin: 4px 0 0;
+}
+
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .installed-list {
   display: flex;
   flex-direction: column;
 }
+
 .installed-item {
   padding: 14px 0;
   border-top: 1px solid var(--border);
 }
+
 .item-top {
   display: flex;
   flex-wrap: wrap;
@@ -726,101 +1028,135 @@ label {
   align-items: center;
   gap: 14px;
 }
+
 .item-main {
   flex: 1;
   min-width: 240px;
 }
+
 .item-title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .skill-link {
-  font-weight: 700;
+  font-weight: 650;
   text-decoration: none;
+  transition: color 0.15s ease;
 }
+
 .skill-link:hover {
-  color: var(--primary);
+  color: var(--accent);
 }
+
 .item-desc {
-  margin: 6px 0 0;
-  font-size: 0.9rem;
+  margin: 5px 0 0;
+  font-size: 0.88rem;
 }
+
 .status-pill {
   font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
   background: var(--surface-muted);
   color: var(--text-muted);
+  border: 1px solid var(--border);
 }
+
 .status-pill.enabled {
-  background: var(--teal-soft);
-  color: var(--teal);
+  background: var(--success-soft);
+  color: var(--success-fg);
+  border-color: var(--success-border);
 }
+
+.status-pill.err {
+  background: var(--danger-soft);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
 .item-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
+
 .config-panel {
   margin-top: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--bg);
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
 }
+
 .config-actions {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
+
+.empty-log {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 .log-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
+
 .log-row {
-  padding-top: 10px;
+  padding: 11px 0;
   border-top: 1px solid var(--border);
 }
+
 .log-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
 }
+
 .log-summary {
   margin: 4px 0 0;
-  font-size: 0.85rem;
-}
-.btn-sm {
-  padding: 6px 11px;
   font-size: 0.84rem;
 }
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 50;
+  z-index: 110;
 }
+
 .modal-box {
   width: 100%;
-  max-width: 620px;
+  max-width: 600px;
   max-height: 85vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-md);
 }
+
+.modal-lead {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+}
+
 .dry-run-log {
   margin-top: 16px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
 }
+
 @media (max-width: 900px) {
   .form-grid-3,
   .form-grid-4 {
