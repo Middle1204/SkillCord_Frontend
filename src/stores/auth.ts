@@ -1,11 +1,11 @@
 import axios from 'axios'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { apiClient } from '@/api/client'
+import { API_BASE_URL, apiClient } from '@/api/client'
 import { authApi } from '@/api/endpoints'
 import type { UserProfile } from '@/types/api'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+let refreshPromise: Promise<boolean> | null = null
 
 interface LoginPayload {
   username: string
@@ -75,17 +75,25 @@ export const useAuthStore = defineStore(
 
     async function refreshAccessToken(): Promise<boolean> {
       if (!refreshToken.value) return false
-      try {
-        const { data } = await axios.post<{ access: string }>(
-          `${API_URL}/api/auth/token/refresh/`,
-          { refresh: refreshToken.value },
-        )
-        accessToken.value = data.access
-        return true
-      } catch {
-        clearSession()
-        return false
-      }
+      if (refreshPromise) return refreshPromise
+
+      refreshPromise = (async () => {
+        try {
+          const { data } = await axios.post<{ access: string }>(
+            `${API_BASE_URL}/api/auth/token/refresh/`,
+            { refresh: refreshToken.value },
+          )
+          accessToken.value = data.access
+          return true
+        } catch {
+          clearSession()
+          return false
+        } finally {
+          refreshPromise = null
+        }
+      })()
+
+      return refreshPromise
     }
 
     return {
