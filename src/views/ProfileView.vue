@@ -41,6 +41,8 @@
         <span>제작한 Skill <strong>{{ authoredSkills.length }}</strong></span>
       </div>
 
+      <p v-if="actionError" class="error-banner action-error">{{ actionError }}</p>
+
       <form v-if="editing && isOwnProfile" class="edit-form" @submit.prevent="saveProfile">
         <label>
           닉네임
@@ -97,6 +99,7 @@ const authoredSkills = ref<SkillSummary[]>([])
 const categories = ref<Category[]>([])
 const loading = ref(false)
 const errorMsg = ref('')
+const actionError = ref('')
 
 const editing = ref(false)
 const editNickname = ref('')
@@ -109,6 +112,7 @@ const isOwnProfile = computed(() => authStore.user?.username === username.value)
 async function loadProfile() {
   loading.value = true
   errorMsg.value = ''
+  actionError.value = ''
   try {
     const [profileRes, skillsRes, catRes] = await Promise.allSettled([
       authApi.getUserProfile(username.value),
@@ -141,20 +145,34 @@ function toggleEditTag(slug: string) {
 }
 
 async function saveProfile() {
-  const { data } = await authApi.updateMe({
-    nickname: editNickname.value,
-    bio: editBio.value,
-    preferred_tags: editTags.value,
-  })
-  profile.value = data
-  authStore.user = data
-  editing.value = false
+  actionError.value = ''
+  try {
+    const { data } = await authApi.updateMe({
+      nickname: editNickname.value,
+      bio: editBio.value,
+      preferred_tags: editTags.value,
+    })
+    profile.value = data
+    authStore.user = data
+    editing.value = false
+  } catch {
+    actionError.value = '프로필 저장 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleFollow() {
   if (!profile.value) return
-  await authApi.toggleFollow(profile.value.username)
-  await loadProfile()
+  actionError.value = ''
+  try {
+    const { data } = await authApi.toggleFollow(profile.value.username)
+    profile.value = {
+      ...profile.value,
+      is_following: data.is_following,
+      followers_count: data.followers_count,
+    }
+  } catch {
+    actionError.value = '팔로우 처리 중 오류가 발생했습니다.'
+  }
 }
 
 watch(() => route.params.username, loadProfile)
@@ -186,6 +204,9 @@ onMounted(loadProfile)
   gap: 18px;
   margin-top: 12px;
   font-size: 0.95rem;
+}
+.action-error {
+  margin-top: 12px;
 }
 .edit-form {
   margin-top: 20px;

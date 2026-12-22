@@ -13,11 +13,11 @@
       </label>
       <label>
         비밀번호
-        <input v-model.trim="password" type="password" required />
+        <input v-model="password" type="password" required />
       </label>
       <label>
         비밀번호 확인
-        <input v-model.trim="password2" type="password" required />
+        <input v-model="password2" type="password" required />
       </label>
 
       <div v-if="categories.length">

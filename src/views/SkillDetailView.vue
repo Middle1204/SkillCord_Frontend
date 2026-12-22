@@ -58,6 +58,8 @@
         </button>
       </div>
 
+      <p v-if="actionError" class="error-banner action-error">{{ actionError }}</p>
+
       <div class="steps-section">
         <h3>실행 단계 (Steps Pipeline)</h3>
         <StepPipeline :steps="skill.steps" />
@@ -68,6 +70,8 @@
 
     <div class="card reviews-box">
       <h2>커뮤니티 리뷰 ({{ reviews.length }})</h2>
+
+      <p v-if="reviewError" class="error-banner review-error">{{ reviewError }}</p>
 
       <div
         v-if="reviewSummary && reviewSummary.source !== 'none' && reviewSummary.summary"
@@ -230,6 +234,8 @@ const reviewSummary = ref<ReviewSummary | null>(null)
 const similarSkills = ref<RecommendationItem[]>([])
 const loading = ref(false)
 const errorMsg = ref('')
+const actionError = ref('')
+const reviewError = ref('')
 
 const reviewTitle = ref('')
 const reviewContent = ref('')
@@ -252,9 +258,38 @@ const myExistingReview = computed(() =>
   reviews.value.find((r) => r.author.id === authStore.user?.id),
 )
 
+function resetDetailState() {
+  skill.value = null
+  reviews.value = []
+  reviewSummary.value = null
+  similarSkills.value = []
+  editingReviewId.value = null
+  actionError.value = ''
+  reviewError.value = ''
+  for (const key of Object.keys(openComments)) delete openComments[Number(key)]
+  for (const key of Object.keys(commentsByReview)) delete commentsByReview[Number(key)]
+  for (const key of Object.keys(commentDrafts)) delete commentDrafts[Number(key)]
+}
+
+async function refreshSkill() {
+  const { data } = await skillApi.getSkillDetail(skillId.value)
+  skill.value = data
+}
+
+async function refreshReviews() {
+  const [reviewRes, skillRes] = await Promise.allSettled([
+    communityApi.getReviews(skillId.value),
+    skillApi.getSkillDetail(skillId.value),
+  ])
+  if (reviewRes.status === 'fulfilled') reviews.value = reviewRes.value.data.results
+  if (skillRes.status === 'fulfilled') skill.value = skillRes.value.data
+}
+
 async function loadData() {
   loading.value = true
   errorMsg.value = ''
+  actionError.value = ''
+  reviewError.value = ''
   try {
     const [skillRes, reviewRes, summaryRes, similarRes] = await Promise.allSettled([
       skillApi.getSkillDetail(skillId.value),
@@ -278,14 +313,26 @@ async function loadData() {
 
 async function handleLike() {
   if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
-  await skillApi.toggleLike(skillId.value)
-  await loadData()
+  actionError.value = ''
+  try {
+    await skillApi.toggleLike(skillId.value)
+    await refreshSkill()
+  } catch {
+    actionError.value = '좋아요 처리 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleBookmark() {
   if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
-  await skillApi.toggleBookmark(skillId.value)
-  await loadData()
+  actionError.value = ''
+  try {
+    const { data } = await skillApi.toggleBookmark(skillId.value)
+    if (skill.value) {
+      skill.value = { ...skill.value, is_bookmarked: data.is_bookmarked }
+    }
+  } catch {
+    actionError.value = '북마크 처리 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleInstall() {
@@ -305,15 +352,20 @@ async function handlePublishSkill() {
 }
 
 async function submitReview() {
-  await communityApi.createReview(skillId.value, {
-    title: reviewTitle.value,
-    content: reviewContent.value,
-    rating: reviewRating.value,
-  })
-  reviewTitle.value = ''
-  reviewContent.value = ''
-  reviewRating.value = 5
-  await loadData()
+  reviewError.value = ''
+  try {
+    await communityApi.createReview(skillId.value, {
+      title: reviewTitle.value,
+      content: reviewContent.value,
+      rating: reviewRating.value,
+    })
+    reviewTitle.value = ''
+    reviewContent.value = ''
+    reviewRating.value = 5
+    await refreshReviews()
+  } catch {
+    reviewError.value = '리뷰 등록 중 오류가 발생했습니다.'
+  }
 }
 
 function startReviewEdit(review: Review) {
@@ -324,28 +376,43 @@ function startReviewEdit(review: Review) {
 }
 
 async function saveReviewEdit(reviewId: number) {
-  await communityApi.updateReview(reviewId, {
-    title: editTitle.value,
-    content: editContent.value,
-    rating: editRating.value,
-  })
-  editingReviewId.value = null
-  await loadData()
+  reviewError.value = ''
+  try {
+    await communityApi.updateReview(reviewId, {
+      title: editTitle.value,
+      content: editContent.value,
+      rating: editRating.value,
+    })
+    editingReviewId.value = null
+    await refreshReviews()
+  } catch {
+    reviewError.value = '리뷰 수정 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleDeleteReview(reviewId: number) {
   if (!window.confirm('이 리뷰를 삭제할까요?')) return
-  await communityApi.deleteReview(reviewId)
-  await loadData()
+  reviewError.value = ''
+  try {
+    await communityApi.deleteReview(reviewId)
+    await refreshReviews()
+  } catch {
+    reviewError.value = '리뷰 삭제 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleReviewLike(reviewId: number) {
   if (!authStore.isLogin) return router.push({ name: 'login', query: { redirect: route.fullPath } })
-  const { data } = await communityApi.toggleReviewLike(reviewId)
-  const target = reviews.value.find((r) => r.id === reviewId)
-  if (target) {
-    target.likes_count = data.likes_count
-    target.is_liked = data.is_liked
+  reviewError.value = ''
+  try {
+    const { data } = await communityApi.toggleReviewLike(reviewId)
+    const target = reviews.value.find((r) => r.id === reviewId)
+    if (target) {
+      target.likes_count = data.likes_count
+      target.is_liked = data.is_liked
+    }
+  } catch {
+    reviewError.value = '리뷰 좋아요 처리 중 오류가 발생했습니다.'
   }
 }
 
@@ -357,28 +424,49 @@ async function fetchComments(reviewId: number) {
 async function toggleComments(reviewId: number) {
   openComments[reviewId] = !openComments[reviewId]
   if (openComments[reviewId]) {
-    await fetchComments(reviewId)
+    reviewError.value = ''
+    try {
+      await fetchComments(reviewId)
+    } catch {
+      reviewError.value = '댓글을 불러오는 중 오류가 발생했습니다.'
+    }
   }
 }
 
 async function submitComment(reviewId: number) {
   const content = (commentDrafts[reviewId] || '').trim()
   if (!content) return
-  await communityApi.createComment(reviewId, content)
-  commentDrafts[reviewId] = ''
-  await fetchComments(reviewId)
-  const target = reviews.value.find((r) => r.id === reviewId)
-  if (target) target.comments_count += 1
+  reviewError.value = ''
+  try {
+    await communityApi.createComment(reviewId, content)
+    commentDrafts[reviewId] = ''
+    await fetchComments(reviewId)
+    const target = reviews.value.find((r) => r.id === reviewId)
+    if (target) target.comments_count += 1
+  } catch {
+    reviewError.value = '댓글 등록 중 오류가 발생했습니다.'
+  }
 }
 
 async function handleDeleteComment(reviewId: number, commentId: number) {
-  await communityApi.deleteComment(commentId)
-  await fetchComments(reviewId)
-  const target = reviews.value.find((r) => r.id === reviewId)
-  if (target && target.comments_count > 0) target.comments_count -= 1
+  reviewError.value = ''
+  try {
+    await communityApi.deleteComment(commentId)
+    await fetchComments(reviewId)
+    const target = reviews.value.find((r) => r.id === reviewId)
+    if (target && target.comments_count > 0) target.comments_count -= 1
+  } catch {
+    reviewError.value = '댓글 삭제 중 오류가 발생했습니다.'
+  }
 }
 
-watch(() => route.params.id, loadData)
+watch(
+  () => route.params.id,
+  () => {
+    resetDetailState()
+    loadData()
+  },
+)
 onMounted(loadData)
 </script>
 
@@ -447,6 +535,10 @@ onMounted(loadData)
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 24px;
+}
+.action-error,
+.review-error {
+  margin-bottom: 14px;
 }
 .steps-section h3 {
   margin: 0 0 12px;

@@ -212,11 +212,11 @@
               <button
                 type="button"
                 class="btn btn-outline btn-sm"
-                @click="botStore.toggleSkill(item.id, !item.is_enabled)"
+                @click="handleToggleSkill(item)"
               >
                 {{ item.is_enabled ? '끄기' : '켜기' }}
               </button>
-              <button type="button" class="btn btn-danger btn-sm" @click="botStore.removeSkill(item.id)">
+              <button type="button" class="btn btn-danger btn-sm" @click="handleRemoveSkill(item)">
                 제거
               </button>
             </div>
@@ -405,6 +405,8 @@ async function handleStopBot() {
   try {
     await botStore.stopBot()
     statusMsg.value = 'Discord 봇 연결이 중지되었습니다.'
+  } catch (err) {
+    errorMsg.value = extractErrDetail(err, 'Discord 봇 중지에 실패했습니다.')
   } finally {
     runtimeLoading.value = false
   }
@@ -442,12 +444,41 @@ async function saveSkillConfig(installationId: number) {
   if (configDraft.role_name) custom_config.role_name = configDraft.role_name
   if (configDraft.user_id) custom_config.user_id = configDraft.user_id
 
-  await botStore.updateSkillSettings(installationId, {
-    command_name: configDraft.command_name,
-    custom_config,
-  })
-  editingConfigId.value = null
-  statusMsg.value = 'Skill 명령어 및 설정이 저장되었습니다.'
+  statusMsg.value = ''
+  errorMsg.value = ''
+  try {
+    await botStore.updateSkillSettings(installationId, {
+      command_name: configDraft.command_name,
+      custom_config,
+    })
+    editingConfigId.value = null
+    statusMsg.value = 'Skill 명령어 및 설정이 저장되었습니다.'
+  } catch (err) {
+    errorMsg.value = extractErrDetail(err, 'Skill 설정 저장에 실패했습니다.')
+  }
+}
+
+async function handleToggleSkill(item: BotInstalledSkill) {
+  statusMsg.value = ''
+  errorMsg.value = ''
+  try {
+    await botStore.toggleSkill(item.id, !item.is_enabled)
+    statusMsg.value = `"${item.skill.name}" Skill이 ${item.is_enabled ? '중지' : '활성화'}되었습니다.`
+  } catch (err) {
+    errorMsg.value = extractErrDetail(err, 'Skill 상태 변경에 실패했습니다.')
+  }
+}
+
+async function handleRemoveSkill(item: BotInstalledSkill) {
+  if (!window.confirm(`"${item.skill.name}" Skill을 내 봇에서 제거할까요?`)) return
+  statusMsg.value = ''
+  errorMsg.value = ''
+  try {
+    await botStore.removeSkill(item.id)
+    statusMsg.value = `"${item.skill.name}" Skill이 제거되었습니다.`
+  } catch (err) {
+    errorMsg.value = extractErrDetail(err, 'Skill 제거에 실패했습니다.')
+  }
 }
 
 async function handleWebExecute(item: BotInstalledSkill) {
@@ -481,11 +512,17 @@ async function handleWebExecute(item: BotInstalledSkill) {
 
 async function handleDeleteBot() {
   if (!window.confirm('등록된 봇과 장착 목록을 모두 삭제할까요?')) return
-  await botStore.deleteBot()
-  botName.value = ''
-  guildId.value = ''
-  ownerDiscordId.value = ''
-  statusMsg.value = '봇 연결이 삭제되었습니다.'
+  statusMsg.value = ''
+  errorMsg.value = ''
+  try {
+    await botStore.deleteBot()
+    botName.value = ''
+    guildId.value = ''
+    ownerDiscordId.value = ''
+    statusMsg.value = '봇 연결이 삭제되었습니다.'
+  } catch (err) {
+    errorMsg.value = extractErrDetail(err, '봇 삭제에 실패했습니다.')
+  }
 }
 
 async function openDryRun(skillId: number, fallbackName: string) {

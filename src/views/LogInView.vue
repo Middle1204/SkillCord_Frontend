@@ -9,7 +9,7 @@
       </label>
       <label>
         비밀번호
-        <input v-model.trim="password" type="password" required />
+        <input v-model="password" type="password" required />
       </label>
       <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
       <button type="submit" class="btn btn-primary" :disabled="submitting">
@@ -42,7 +42,11 @@ async function handleSubmit() {
   submitting.value = true
   try {
     await authStore.logIn({ username: username.value, password: password.value })
-    const redirect = (route.query.redirect as string) || '/'
+    const rawRedirect = route.query.redirect
+    const redirect =
+      typeof rawRedirect === 'string' && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+        ? rawRedirect
+        : '/'
     router.push(redirect)
   } catch {
     errorMsg.value = '아이디 또는 비밀번호를 확인해 주세요.'
