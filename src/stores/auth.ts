@@ -54,6 +54,17 @@ export const useAuthStore = defineStore(
       }
     }
 
+    async function loginWithDiscord(code: string, state: string) {
+      const { data } = await authApi.discordCallback(code, state)
+      accessToken.value = data.access
+      refreshToken.value = data.refresh
+      user.value = data.user
+      return {
+        is_new_user: data.is_new_user,
+        redirect: data.redirect,
+      }
+    }
+
     async function signUp(payload: SignUpPayload) {
       await apiClient.post('/api/auth/signup/', {
         username: payload.username,
@@ -104,6 +115,7 @@ export const useAuthStore = defineStore(
       clearSession,
       fetchMe,
       logIn,
+      loginWithDiscord,
       signUp,
       logOut,
       refreshAccessToken,

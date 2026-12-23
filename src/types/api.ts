@@ -11,10 +11,39 @@ export interface UserPublic {
 
 export interface UserProfile extends UserPublic {
   preferred_tags: string[]
+  is_discord_linked?: boolean
+  discord_id?: string
   followers_count: number
   following_count: number
   is_following: boolean
   date_joined: string
+}
+
+export interface DiscordGuild {
+  id: string
+  name: string
+  icon: string
+  owner: boolean
+}
+
+export interface DiscordGuildsResponse {
+  is_linked: boolean
+  discord_id: string
+  guilds: DiscordGuild[]
+}
+
+export interface DiscordLoginUrlResponse {
+  authorize_url: string
+  state: string
+}
+
+export interface DiscordCallbackResponse {
+  access: string
+  refresh: string
+  user: UserProfile
+  is_new_user: boolean
+  redirect: string
+  guilds: DiscordGuild[]
 }
 
 export interface Category {
@@ -159,6 +188,25 @@ export interface SimilarSkillSuggestion {
   steps: SkillStep[]
   score: number
   reason: string
+}
+
+export interface PlannedTool {
+  name: string
+  risk: 'read' | 'write' | 'high'
+  risk_label: string
+  description: string
+  reason: string
+}
+
+export interface PlanSkillResponse {
+  prompt: string
+  can_build: boolean
+  role_summary: string
+  matched_tools: PlannedTool[]
+  missing_capabilities: string[]
+  risk_level: RiskLevel
+  requires_approval: boolean
+  similar_skills: SimilarSkillSuggestion[]
 }
 
 export interface GenerateSkillResponse {

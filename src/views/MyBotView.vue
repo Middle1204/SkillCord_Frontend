@@ -295,8 +295,33 @@
             <input v-model.trim="botName" type="text" placeholder="예: MyServerHelper" required />
           </label>
           <label>
-            Discord 서버 ID (권장)
-            <input v-model.trim="guildId" type="text" placeholder="예: 123456789012345678" />
+            Discord 서버 (소유·관리 권한)
+            <div v-if="discordGuilds.length && !manualGuildInput" class="guild-select-wrap">
+              <select v-model="guildId">
+                <option value="">서버를 선택하세요 (선택)</option>
+                <option v-for="g in discordGuilds" :key="g.id" :value="g.id">
+                  {{ g.name }} ({{ g.owner ? '소유자' : '관리 권한' }})
+                </option>
+              </select>
+              <button
+                type="button"
+                class="guild-mode-btn"
+                @click="manualGuildInput = true"
+              >
+                직접 입력
+              </button>
+            </div>
+            <div v-else class="guild-select-wrap">
+              <input v-model.trim="guildId" type="text" placeholder="예: 123456789012345678" />
+              <button
+                v-if="discordGuilds.length"
+                type="button"
+                class="guild-mode-btn"
+                @click="manualGuildInput = false"
+              >
+                목록 선택
+              </button>
+            </div>
           </label>
           <label>
             내 Discord 사용자 ID (선택)
@@ -412,15 +437,17 @@
 import type { AxiosError } from 'axios'
 import { onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { skillApi } from '@/api/endpoints'
+import { authApi, skillApi } from '@/api/endpoints'
 import AppIcon from '@/components/AppIcon.vue'
 import RiskBadge from '@/components/RiskBadge.vue'
 import StepPipeline from '@/components/StepPipeline.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useBotStore } from '@/stores/bot'
 import { useUiStore } from '@/stores/ui'
-import type { BotInstalledSkill, SkillDetail } from '@/types/api'
+import type { BotInstalledSkill, DiscordGuild, SkillDetail } from '@/types/api'
 import { formatDate, parseSkillDescription } from '@/utils/skillFormat'
 
+const authStore = useAuthStore()
 const botStore = useBotStore()
 const uiStore = useUiStore()
 
@@ -428,6 +455,8 @@ const botName = ref('')
 const guildId = ref('')
 const ownerDiscordId = ref('')
 const botToken = ref('')
+const discordGuilds = ref<DiscordGuild[]>([])
+const manualGuildInput = ref(false)
 const errorMsg = ref('')
 const showTokenHelp = ref(false)
 
@@ -459,11 +488,27 @@ const execFeedback = ref<{
 } | null>(null)
 
 onMounted(async () => {
-  await botStore.fetchMyBot()
+  await Promise.allSettled([
+    botStore.fetchMyBot(),
+    authApi.getDiscordGuilds().then(({ data }) => {
+      discordGuilds.value = data.guilds || []
+      if (!ownerDiscordId.value && data.discord_id) {
+        ownerDiscordId.value = data.discord_id
+      }
+    }),
+  ])
   if (botStore.myBot) {
     botName.value = botStore.myBot.name
     guildId.value = botStore.myBot.guild_id ?? ''
-    ownerDiscordId.value = botStore.myBot.owner_discord_id ?? ''
+    ownerDiscordId.value =
+      botStore.myBot.owner_discord_id || authStore.user?.discord_id || ownerDiscordId.value
+    if (
+      guildId.value &&
+      discordGuilds.value.length &&
+      !discordGuilds.value.some((g) => g.id === guildId.value)
+    ) {
+      manualGuildInput.value = true
+    }
     await botStore.fetchLogs()
   }
 })
@@ -927,6 +972,26 @@ async function openDryRun(skillId: number, fallbackName: string) {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+}
+
+.guild-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guild-mode-btn {
+  align-self: flex-end;
+  border: none;
+  background: transparent;
+  color: var(--accent-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+.guild-mode-btn:hover {
+  text-decoration: underline;
 }
 
 label {
