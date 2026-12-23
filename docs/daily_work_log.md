@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-12-21 (월) — 실테스트 UX 개선 · 오타 수정 · `is_public` 공개 전환 UI (`dev`)
+
+- `MyBotView.vue`: `Discord Bot Token ⓘ` 토큰 발급 안내 카드, `봇 설정 저장 (연결 안 함)` vs `▶ 봇 연결(실행)` 구분, `last_error` 발생 시각 표시, 서버 종료 시 오프라인 안내, `⚡ Discord에서 실행` 오타 수정
+- `AgentBuilderView.vue` · `SkillDetailView.vue`: AI 초안 **비공개(내 봇 전용) 저장** / **검증 후 마켓 공개** 분리 및 비공개 Skill 상세 페이지 **마켓 공개 전환** 버튼 추가
+- **검증**: `npm.cmd --prefix frontend run build` (`vue-tsc --noEmit && vite build`, 139 modules, `1.41s`) 통과
+
+---
+
 ## 2026-12-20 (일) — 백엔드 신규 AI API 5종 연동 · 실시간 Discord 봇 제어 패널 구축 (`dev`)
 
 ### 3. 실시간 Discord 봇 제어 · 명령어 설정 · 웹 실실행 패널 (`MyBotView.vue`)

@@ -1,11 +1,11 @@
 <template>
   <section class="card auth-card">
     <h1>회원가입</h1>
-    <p class="muted">관심 카테고리를 선택하면 맞춤 Skill 추천 정확도가 올라갑니다.</p>
+    <p class="muted">관심 분야를 고르면 첫 화면 추천이 바로 맞춰집니다.</p>
     <form @submit.prevent="handleSubmit">
       <label>
         아이디
-        <input v-model.trim="username" type="text" required />
+        <input v-model.trim="username" type="text" autocomplete="username" required />
       </label>
       <label>
         닉네임
@@ -13,11 +13,11 @@
       </label>
       <label>
         비밀번호
-        <input v-model.trim="password" type="password" required />
+        <input v-model="password" type="password" autocomplete="new-password" required />
       </label>
       <label>
         비밀번호 확인
-        <input v-model.trim="password2" type="password" required />
+        <input v-model="password2" type="password" autocomplete="new-password" required />
       </label>
 
       <div v-if="categories.length">
@@ -37,8 +37,9 @@
       </div>
 
       <p v-if="errorMsg" class="error-banner">{{ errorMsg }}</p>
-      <button type="submit" class="btn btn-primary" :disabled="submitting">
-        {{ submitting ? '가입 중...' : '회원가입' }}
+      <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting">
+        <span v-if="submitting" class="spinner" />
+        {{ submitting ? '가입 중...' : '가입하기' }}
       </button>
     </form>
     <p class="switch-link">
@@ -54,9 +55,11 @@ import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { skillApi } from '@/api/endpoints'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import type { Category } from '@/types/api'
 
 const authStore = useAuthStore()
+const uiStore = useUiStore()
 const router = useRouter()
 
 const username = ref('')
@@ -87,11 +90,12 @@ async function handleSubmit() {
       password2: password2.value,
       preferred_tags: preferredTags.value,
     })
+    uiStore.toast('가입이 완료되었습니다.', 'success')
     router.push('/')
   } catch (err) {
     const axiosErr = err as AxiosError<Record<string, string[]>>
     const firstErr = Object.values(axiosErr.response?.data || {})[0]?.[0]
-    errorMsg.value = firstErr || '회원가입 입력값(비밀번호 규칙 등)을 확인해 주세요.'
+    errorMsg.value = firstErr || '입력값(비밀번호 규칙 등)을 확인해 주세요.'
   } finally {
     submitting.value = false
   }
@@ -109,54 +113,91 @@ onMounted(async () => {
 
 <style scoped>
 .auth-card {
-  max-width: 460px;
-  margin: 32px auto;
+  max-width: 440px;
+  margin: 36px auto;
+  padding: 28px;
 }
+
 .auth-card h1 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
 }
+
+.auth-card > p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 form {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-top: 16px;
+  margin-top: 20px;
 }
+
 label,
 .label-text {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   margin: 0;
 }
+
 .chip-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   margin-top: 6px;
 }
+
 .select-chip {
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  font-size: 0.85rem;
-  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
 }
+
+.select-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.select-chip:active {
+  transform: scale(0.97);
+}
+
 .select-chip.active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-fg);
   border-color: var(--primary);
 }
+
+.submit-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
 .switch-link {
-  margin: 16px 0 0;
-  font-size: 0.9rem;
+  margin: 18px 0 0;
+  font-size: 0.86rem;
   text-align: center;
   color: var(--text-muted);
 }
+
 .switch-link a {
-  color: var(--primary);
-  font-weight: 700;
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.switch-link a:hover {
+  text-decoration: underline;
 }
 </style>

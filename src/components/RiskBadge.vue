@@ -9,30 +9,37 @@ import type { RiskLevel } from '@/types/api'
 const props = defineProps<{ level: RiskLevel }>()
 
 const label = computed(() => {
-  if (props.level === 'high') return '고위험(승인필요)'
-  if (props.level === 'medium') return '중간위험'
+  if (props.level === 'high') return '고위험'
+  if (props.level === 'medium') return '중위험'
   return '안전'
 })
 </script>
 
 <style scoped>
 .risk-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
 }
 .low {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-soft);
+  color: var(--success-fg);
+  border-color: var(--success-border);
 }
 .medium {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-soft);
+  color: var(--warning-fg);
+  border-color: var(--warning-border);
 }
 .high {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-soft);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
 }
 </style>

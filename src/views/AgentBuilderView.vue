@@ -2,16 +2,14 @@
   <section class="builder-page">
     <div class="page-header">
       <div>
-        <h1>AI Skill 동적 생성기</h1>
-        <p class="muted">
-          자연어로 원하는 Discord 자동화를 설명하면 유사한 기존 Skill을 찾고, 허용 Tool 화이트리스트 기반의 안전한 Skill을 생성합니다.
-        </p>
+        <h1>AI 스킬 만들기</h1>
+        <p class="muted">원하는 Discord 자동화를 문장으로 적으면 안전한 실행 단계로 만들어 줍니다.</p>
       </div>
     </div>
 
     <form class="card builder-form" @submit.prevent="handleGenerate">
       <div class="example-row">
-        <span class="muted">예시 프롬프트:</span>
+        <span class="muted">예시</span>
         <button
           v-for="sample in EXAMPLE_PROMPTS"
           :key="sample"
@@ -35,10 +33,12 @@
       <div class="form-footer">
         <label class="inline-check">
           <input v-model="saveToCommunity" type="checkbox" />
-          검증 통과 시 커뮤니티 Skill 마켓에 바로 저장 · 공개
+          <span>생성 후 바로 마켓에 공개</span>
         </label>
         <button type="submit" class="btn btn-primary" :disabled="loading">
-          {{ loading ? 'AI 생성 · 보안 검증 중...' : 'Skill 생성 및 검증' }}
+          <span v-if="loading" class="spinner" />
+          <AppIcon v-else name="sparkles" :size="15" />
+          {{ loading ? '만드는 중...' : '스킬 만들기' }}
         </button>
       </div>
     </form>
@@ -47,7 +47,7 @@
 
     <div v-if="result" class="results-wrap">
       <div v-if="result.similar_skills?.length" class="card similar-card">
-        <h3>이미 비슷한 Skill이 있어요</h3>
+        <h3>이미 비슷한 스킬이 있어요</h3>
         <div class="similar-list">
           <div v-for="sim in result.similar_skills" :key="sim.id" class="similar-row">
             <div>
@@ -65,19 +65,15 @@
       <div v-if="!result.saved_skill && result.pattern_suggestions?.length" class="card pattern-card">
         <div class="pattern-head">
           <div>
-            <h3>반복 생성 패턴 감지</h3>
+            <h3>자주 만드는 흐름을 찾았습니다</h3>
             <p class="pattern-msg">{{ result.pattern_suggestions[0].message }}</p>
             <div class="tag-row">
-              <span class="tag-chip">
-                최근 7일 {{ result.pattern_suggestions[0].count }}회 생성
+              <span class="tag-chip tabular">
+                최근 7일 {{ result.pattern_suggestions[0].count }}회
               </span>
-              <span
-                v-for="tool in result.pattern_suggestions[0].tool_sequence"
-                :key="tool"
-                class="tool-pill"
-              >
+              <code v-for="tool in result.pattern_suggestions[0].tool_sequence" :key="tool">
                 {{ tool }}
-              </span>
+              </code>
             </div>
           </div>
           <button
@@ -86,7 +82,8 @@
             :disabled="publishLoading"
             @click="runPublishCheckAndSave"
           >
-            {{ publishLoading ? '검증 · 저장 중...' : '공개 전 검증 후 저장' }}
+            <span v-if="publishLoading" class="spinner" />
+            검증 후 저장
           </button>
         </div>
       </div>
@@ -106,8 +103,8 @@
         <StepPipeline :steps="result.draft.steps" />
 
         <div class="draft-actions">
-          <button type="button" class="btn btn-outline btn-sm" @click="showRawJson = !showRawJson">
-            {{ showRawJson ? 'JSON 숨기기' : '원본 JSON 보기' }}
+          <button type="button" class="btn btn-ghost btn-sm" @click="showRawJson = !showRawJson">
+            {{ showRawJson ? 'JSON 숨기기' : 'JSON 보기' }}
           </button>
           <button
             v-if="!result.saved_skill"
@@ -116,7 +113,18 @@
             :disabled="publishLoading"
             @click="runPublishCheck"
           >
-            {{ publishLoading ? '검증 중...' : '공개 전 검증' }}
+            <span v-if="publishLoading" class="spinner" />
+            공개 전 검증
+          </button>
+          <button
+            v-if="!result.saved_skill"
+            type="button"
+            class="btn btn-outline btn-sm"
+            :disabled="publishLoading"
+            @click="savePrivateDraft"
+          >
+            <AppIcon name="lock" :size="14" />
+            비공개 저장
           </button>
           <button
             v-if="!result.saved_skill"
@@ -125,37 +133,41 @@
             :disabled="publishLoading"
             @click="runPublishCheckAndSave"
           >
-            마켓에 저장
+            <AppIcon name="globe" :size="14" />
+            검증 후 공개 저장
           </button>
           <RouterLink
             v-if="result.saved_skill"
             :to="`/skills/${result.saved_skill.id}`"
-            class="btn btn-soft btn-sm"
+            class="btn btn-outline btn-sm"
           >
-            마켓 상세 보기
+            상세 보기
           </RouterLink>
           <button
             v-if="result.saved_skill"
             type="button"
             class="btn btn-primary btn-sm"
+            :disabled="installing"
             @click="installSavedSkill"
           >
-            + 내 봇에 바로 장착
+            <span v-if="installing" class="spinner" />
+            <AppIcon v-else name="plus" :size="14" />
+            내 봇에 장착
           </button>
         </div>
 
         <div v-if="publishResult" class="publish-box" :class="publishResult.ok ? 'publish-ok' : 'publish-err'">
           <strong>
-            {{ publishResult.ok ? '✅ 공개 전 보안·형식 검증 통과' : '❌ 공개 불가 — 아래 항목을 확인하세요' }}
+            {{ publishResult.ok ? '공개 전 검증을 통과했습니다.' : '아래 항목을 확인한 뒤 다시 시도해 주세요.' }}
           </strong>
           <ul v-if="publishResult.errors.length" class="issue-list">
             <li v-for="(errItem, idx) in publishResult.errors" :key="idx">
-              [{{ errItem.code }}] {{ errItem.message }}
+              <code>{{ errItem.code }}</code> {{ errItem.message }}
             </li>
           </ul>
           <ul v-if="publishResult.warnings.length" class="issue-list">
             <li v-for="(warn, idx) in publishResult.warnings" :key="idx">
-              [{{ warn.code }}] {{ warn.message }}
+              <code>{{ warn.code }}</code> {{ warn.message }}
               <span v-if="warn.items?.length" class="muted">
                 ({{ warn.items.map((it) => `${it.order}단계 ${it.arg}:${it.kind}`).join(', ') }})
               </span>
@@ -176,9 +188,11 @@ import type { AxiosError } from 'axios'
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { agentApi, skillApi } from '@/api/endpoints'
+import AppIcon from '@/components/AppIcon.vue'
 import RecommendedNextPanel from '@/components/RecommendedNextPanel.vue'
 import RiskBadge from '@/components/RiskBadge.vue'
 import StepPipeline from '@/components/StepPipeline.vue'
+import { useUiStore } from '@/stores/ui'
 import type { GenerateSkillResponse, PublishCheckResponse } from '@/types/api'
 import { installSkillToMyBot } from '@/utils/botInstall'
 import { parseSkillDescription } from '@/utils/skillFormat'
@@ -190,9 +204,12 @@ const EXAMPLE_PROMPTS = [
 ]
 
 const router = useRouter()
+const uiStore = useUiStore()
+
 const prompt = ref('')
 const saveToCommunity = ref(true)
 const loading = ref(false)
+const installing = ref(false)
 const errorMsg = ref('')
 const showRawJson = ref(false)
 const publishLoading = ref(false)
@@ -209,13 +226,17 @@ async function handleGenerate() {
       save_to_community: saveToCommunity.value,
     })
     result.value = data
+    uiStore.toast(
+      data.saved_skill ? '스킬을 만들어 마켓에 저장했습니다.' : '스킬 초안을 만들었습니다.',
+      'success',
+    )
   } catch (err) {
     const axiosErr = err as AxiosError<{ detail?: string; error_code?: string }>
     if (axiosErr.response?.status === 429) {
-      errorMsg.value = 'AI 요청 한도(분당 5회)를 초과했습니다. 잠시 후 다시 시도해 주세요.'
+      errorMsg.value = '분당 5회 생성 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.'
     } else {
       const code = axiosErr.response?.data?.error_code
-      const detail = axiosErr.response?.data?.detail || 'AI Skill 생성 중 오류가 발생했습니다.'
+      const detail = axiosErr.response?.data?.detail || '스킬 생성에 실패했습니다.'
       errorMsg.value = code ? `[${code}] ${detail}` : detail
     }
   } finally {
@@ -234,20 +255,21 @@ async function runPublishCheck(): Promise<PublishCheckResponse | null> {
       risk_level: result.value.draft.risk_level,
     })
     publishResult.value = data
+    uiStore.toast(
+      data.ok ? '공개 전 검증을 통과했습니다.' : '수정할 항목이 있습니다.',
+      data.ok ? 'success' : 'warning',
+    )
     return data
   } catch {
-    errorMsg.value = '공개 전 검증 요청 중 오류가 발생했습니다.'
+    errorMsg.value = '공개 검증 요청에 실패했습니다.'
     return null
   } finally {
     publishLoading.value = false
   }
 }
 
-async function runPublishCheckAndSave() {
+async function _saveGeneratedSkill(isPublic: boolean) {
   if (!result.value) return
-  const checked = await runPublishCheck()
-  if (!checked || !checked.ok) return
-
   publishLoading.value = true
   try {
     const { data: categories } = await skillApi.getCategories()
@@ -257,7 +279,10 @@ async function runPublishCheckAndSave() {
       errorMsg.value = '저장할 카테고리를 찾을 수 없습니다.'
       return
     }
-    const targetDraft = checked.fixed_skill ?? result.value.draft
+    const targetDraft =
+      isPublic && publishResult.value?.fixed_skill
+        ? publishResult.value.fixed_skill
+        : result.value.draft
     const { data: saved } = await skillApi.createSkill({
       category_id: matched.id,
       name: result.value.draft.name,
@@ -265,6 +290,7 @@ async function runPublishCheckAndSave() {
       tags: result.value.draft.tags ?? [],
       steps: targetDraft.steps,
       source_type: 'ai_generated',
+      is_public: isPublic,
     })
     result.value = {
       ...result.value,
@@ -277,17 +303,34 @@ async function runPublishCheckAndSave() {
       },
       saved_skill: saved,
     }
+    uiStore.toast(isPublic ? '마켓에 공개 저장했습니다.' : '비공개로 저장했습니다.', 'success')
   } catch {
-    errorMsg.value = 'Skill 마켓 저장 중 오류가 발생했습니다.'
+    errorMsg.value = '스킬 저장에 실패했습니다.'
   } finally {
     publishLoading.value = false
   }
 }
 
+async function savePrivateDraft() {
+  await _saveGeneratedSkill(false)
+}
+
+async function runPublishCheckAndSave() {
+  if (!result.value) return
+  const checked = await runPublishCheck()
+  if (!checked || !checked.ok) return
+  await _saveGeneratedSkill(true)
+}
+
 async function installSavedSkill() {
   const saved = result.value?.saved_skill
   if (!saved) return
-  await installSkillToMyBot(saved.id, saved.risk_level, router, '/agent/create')
+  installing.value = true
+  try {
+    await installSkillToMyBot(saved.id, saved.risk_level, router, '/agent/create')
+  } finally {
+    installing.value = false
+  }
 }
 </script>
 
@@ -298,25 +341,34 @@ async function installSavedSkill() {
   gap: 14px;
   margin-bottom: 20px;
 }
+
 .example-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
+  gap: 6px;
+  font-size: 0.84rem;
 }
+
 .example-chip {
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   color: var(--text-muted);
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
+
 .example-chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
+
+.example-chip:active {
+  transform: scale(0.97);
+}
+
 .form-footer {
   display: flex;
   flex-wrap: wrap;
@@ -324,52 +376,61 @@ async function installSavedSkill() {
   align-items: center;
   gap: 12px;
 }
+
 .inline-check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
 }
-.inline-check input {
-  width: auto;
-}
+
 .results-wrap {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
+
 .similar-card h3 {
   margin: 0 0 12px;
+  font-size: 0.98rem;
 }
+
 .similar-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
+
 .similar-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  background: var(--bg);
-  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
+
 .sim-link {
-  font-weight: 700;
-  color: var(--primary);
+  font-weight: 650;
+  color: var(--accent-fg);
   text-decoration: none;
   margin-right: 8px;
 }
+
+.sim-link:hover {
+  text-decoration: underline;
+}
+
 .sim-desc {
   margin: 4px 0 0;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
-.similar-row .btn {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
+
 .draft-head {
   display: flex;
   justify-content: space-between;
@@ -377,31 +438,39 @@ async function installSavedSkill() {
   gap: 12px;
   margin-bottom: 16px;
 }
+
 .draft-head h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
+  font-size: 1.25rem;
 }
+
+.draft-head p {
+  margin: 0;
+}
+
 .draft-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
 }
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 0.85rem;
-}
+
 .json-box {
   margin-top: 14px;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: #0d0d10;
+  color: #e4e4e7;
+  border: 1px solid var(--border);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow-x: auto;
   font-size: 12.5px;
+  line-height: 1.5;
 }
+
 .pattern-card {
-  border-color: var(--primary);
+  border-color: var(--accent-border);
 }
+
 .pattern-head {
   display: flex;
   flex-wrap: wrap;
@@ -409,45 +478,45 @@ async function installSavedSkill() {
   align-items: center;
   gap: 12px;
 }
+
 .pattern-head h3 {
   margin: 0 0 4px;
-  font-size: 1rem;
+  font-size: 0.98rem;
 }
+
 .pattern-msg {
-  margin: 0 0 8px;
-  font-weight: 600;
-  color: var(--primary);
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--accent-fg);
 }
+
 .tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
-.tool-pill {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-}
+
 .publish-box {
   margin-top: 14px;
   padding: 12px 14px;
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
 }
+
 .publish-ok {
-  background: #ecfdf5;
-  border: 1px solid #10b981;
-  color: #065f46;
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-fg);
 }
+
 .publish-err {
-  background: #fef2f2;
-  border: 1px solid #ef4444;
-  color: #991b1b;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-fg);
 }
+
 .issue-list {
   margin: 8px 0 0;
   padding-left: 18px;
