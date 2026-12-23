@@ -5,8 +5,12 @@ import type {
   BotInstallResponse,
   BotInstalledSkill,
   Category,
+  DiscordCallbackResponse,
+  DiscordGuildsResponse,
+  DiscordLoginUrlResponse,
   GenerateSkillResponse,
   PaginatedResponse,
+  PlanSkillResponse,
   PublishCheckResponse,
   RecommendationItem,
   Review,
@@ -27,6 +31,16 @@ export const authApi = {
     apiClient.post<{ username: string; is_following: boolean; followers_count: number }>(
       `/api/users/${username}/follow/`,
     ),
+  getDiscordLoginUrl: (redirect = '/') =>
+    apiClient.get<DiscordLoginUrlResponse>('/api/auth/discord/login/', {
+      params: { redirect },
+    }),
+  discordCallback: (code: string, state: string) =>
+    apiClient.post<DiscordCallbackResponse>('/api/auth/discord/callback/', {
+      code,
+      state,
+    }),
+  getDiscordGuilds: () => apiClient.get<DiscordGuildsResponse>('/api/auth/discord/guilds/'),
 }
 
 export interface SkillPayload {
@@ -131,8 +145,13 @@ export const communityApi = {
 }
 
 export const agentApi = {
-  generateSkill: (payload: { prompt: string; save_to_community?: boolean }) =>
-    apiClient.post<GenerateSkillResponse>('/api/agents/generate-skill/', payload),
+  planSkill: (payload: { prompt: string }) =>
+    apiClient.post<PlanSkillResponse>('/api/agents/plan-skill/', payload),
+  generateSkill: (payload: {
+    prompt: string
+    save_to_community?: boolean
+    approved_tools?: string[]
+  }) => apiClient.post<GenerateSkillResponse>('/api/agents/generate-skill/', payload),
 }
 
 export const recommendApi = {

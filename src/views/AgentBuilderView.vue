@@ -7,7 +7,7 @@
       </div>
     </div>
 
-    <form class="card builder-form" @submit.prevent="handleGenerate">
+    <form class="card builder-form" @submit.prevent="handlePlan">
       <div class="example-row">
         <span class="muted">예시</span>
         <button
@@ -33,17 +33,81 @@
       <div class="form-footer">
         <label class="inline-check">
           <input v-model="saveToCommunity" type="checkbox" />
-          <span>생성 후 바로 마켓에 공개</span>
+          <span>승인 생성 후 바로 마켓에 공개</span>
         </label>
-        <button type="submit" class="btn btn-primary" :disabled="loading">
-          <span v-if="loading" class="spinner" />
-          <AppIcon v-else name="sparkles" :size="15" />
-          {{ loading ? '만드는 중...' : '스킬 만들기' }}
+        <button type="submit" class="btn btn-primary" :disabled="planning || loading">
+          <span v-if="planning" class="spinner" />
+          <AppIcon v-else name="search" :size="15" />
+          {{ planning ? '역할 분석 중...' : '역할 미리보기' }}
         </button>
       </div>
     </form>
 
     <div v-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
+
+    <div v-if="plan && !result" class="card plan-card" :class="{ blocked: !plan.can_build }">
+      <div class="plan-head">
+        <div>
+          <h2>{{ plan.can_build ? '실행 계획 확인' : '지원 범위 확인 필요' }}</h2>
+          <p class="plan-summary">{{ plan.role_summary }}</p>
+        </div>
+        <RiskBadge :level="plan.risk_level" />
+      </div>
+
+      <div class="plan-section">
+        <h3>탐색된 관련 Tools ({{ plan.matched_tools.length }})</h3>
+        <div v-if="plan.matched_tools.length" class="tool-plan-list">
+          <div v-for="tool in plan.matched_tools" :key="tool.name" class="tool-plan-row">
+            <div class="tool-plan-top">
+              <code>{{ tool.name }}</code>
+              <span class="tool-risk-tag" :class="tool.risk">{{ tool.risk_label }}</span>
+            </div>
+            <p class="tool-plan-desc">{{ tool.description }}</p>
+            <p class="tool-plan-reason">{{ tool.reason }}</p>
+          </div>
+        </div>
+        <p v-else class="muted">요청과 일치하는 허용 Tool이 없습니다.</p>
+      </div>
+
+      <div v-if="plan.missing_capabilities.length" class="missing-box">
+        <strong>현재 지원하지 않는 기능</strong>
+        <ul>
+          <li v-for="item in plan.missing_capabilities" :key="item">{{ item }}</li>
+        </ul>
+      </div>
+
+      <div v-if="plan.similar_skills?.length" class="plan-section">
+        <h3>이미 비슷한 스킬</h3>
+        <div class="similar-list">
+          <div v-for="sim in plan.similar_skills" :key="sim.id" class="similar-row">
+            <div>
+              <RouterLink :to="`/skills/${sim.id}`" class="sim-link">{{ sim.name }}</RouterLink>
+              <span class="tag-chip">{{ sim.reason }}</span>
+              <p class="muted sim-desc">
+                {{ parseSkillDescription(sim.description).body }}
+              </p>
+            </div>
+            <RouterLink :to="`/skills/${sim.id}`" class="btn btn-outline btn-sm">보기</RouterLink>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="!plan.can_build || loading"
+          @click="handleApproveGenerate"
+        >
+          <span v-if="loading" class="spinner" />
+          <AppIcon v-else name="sparkles" :size="15" />
+          {{ loading ? '명령어 생성 중...' : '승인하고 스킬 생성' }}
+        </button>
+        <button type="button" class="btn btn-outline" :disabled="loading" @click="plan = null">
+          취소
+        </button>
+      </div>
+    </div>
 
     <div v-if="result" class="results-wrap">
       <div v-if="result.similar_skills?.length" class="card similar-card">
@@ -193,7 +257,7 @@ import RecommendedNextPanel from '@/components/RecommendedNextPanel.vue'
 import RiskBadge from '@/components/RiskBadge.vue'
 import StepPipeline from '@/components/StepPipeline.vue'
 import { useUiStore } from '@/stores/ui'
-import type { GenerateSkillResponse, PublishCheckResponse } from '@/types/api'
+import type { GenerateSkillResponse, PlanSkillResponse, PublishCheckResponse } from '@/types/api'
 import { installSkillToMyBot } from '@/utils/botInstall'
 import { parseSkillDescription } from '@/utils/skillFormat'
 
@@ -208,22 +272,47 @@ const uiStore = useUiStore()
 
 const prompt = ref('')
 const saveToCommunity = ref(true)
+const planning = ref(false)
 const loading = ref(false)
 const installing = ref(false)
 const errorMsg = ref('')
 const showRawJson = ref(false)
 const publishLoading = ref(false)
 const publishResult = ref<PublishCheckResponse | null>(null)
+const plan = ref<PlanSkillResponse | null>(null)
 const result = ref<GenerateSkillResponse | null>(null)
 
-async function handleGenerate() {
+async function handlePlan() {
+  planning.value = true
+  errorMsg.value = ''
+  publishResult.value = null
+  result.value = null
+  plan.value = null
+  try {
+    const { data } = await agentApi.planSkill({ prompt: prompt.value })
+    plan.value = data
+    if (!data.can_build) {
+      uiStore.toast('지원 범위를 확인해 주세요.', 'warning')
+    }
+  } catch (err) {
+    const axiosErr = err as AxiosError<{ detail?: string }>
+    errorMsg.value = axiosErr.response?.data?.detail || '역할 분석 중 오류가 발생했습니다.'
+  } finally {
+    planning.value = false
+  }
+}
+
+async function handleApproveGenerate() {
+  if (!plan.value || !plan.value.can_build) return
   loading.value = true
   errorMsg.value = ''
   publishResult.value = null
   try {
+    const approvedTools = plan.value.matched_tools.map((t) => t.name)
     const { data } = await agentApi.generateSkill({
-      prompt: prompt.value,
+      prompt: plan.value.prompt,
       save_to_community: saveToCommunity.value,
+      approved_tools: approvedTools,
     })
     result.value = data
     uiStore.toast(
@@ -520,5 +609,123 @@ async function installSavedSkill() {
 .issue-list {
   margin: 8px 0 0;
   padding-left: 18px;
+}
+
+.plan-card {
+  margin-bottom: 20px;
+  border-color: var(--accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.plan-card.blocked {
+  border-color: var(--danger-border);
+}
+
+.plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.plan-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+
+.plan-summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.plan-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.tool-plan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.tool-plan-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tool-plan-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-risk-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+.tool-risk-tag.read {
+  background: var(--success-soft);
+  color: var(--success-fg);
+  border-color: var(--success-border);
+}
+
+.tool-risk-tag.write {
+  background: var(--warning-soft);
+  color: var(--warning-fg);
+  border-color: var(--warning-border);
+}
+
+.tool-risk-tag.high {
+  background: var(--danger-soft);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.tool-plan-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.tool-plan-reason {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+
+.missing-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-fg);
+  font-size: 0.88rem;
+}
+
+.missing-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>
