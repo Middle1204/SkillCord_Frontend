@@ -9,7 +9,12 @@
     <div class="card profile-card">
       <div class="profile-top">
         <div>
-          <h1>{{ profile.nickname || profile.username }}</h1>
+          <div class="name-row">
+            <h1>{{ profile.nickname || profile.username }}</h1>
+            <span v-if="profile.is_discord_linked" class="discord-linked-pill">
+              Discord 연동됨
+            </span>
+          </div>
           <p class="muted handle">@{{ profile.username }}</p>
         </div>
         <div class="top-actions">
@@ -222,6 +227,23 @@ onMounted(loadProfile)
   margin: 0;
   font-size: 1.5rem;
   letter-spacing: -0.025em;
+}
+
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.discord-linked-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid var(--accent-border);
 }
 
 .handle {

@@ -48,6 +48,11 @@ const router = createRouter({
       component: () => import('@/views/LogInView.vue'),
     },
     {
+      path: '/auth/discord/callback',
+      name: 'discord-callback',
+      component: () => import('@/views/DiscordCallbackView.vue'),
+    },
+    {
       path: '/signup',
       name: 'signup',
       meta: { guestOnly: true },
