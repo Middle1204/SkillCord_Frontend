@@ -104,7 +104,7 @@
           <AppIcon name="chevron-down" :size="14" class="chev" />
         </summary>
         <div class="intent-body">
-          <p>기본 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (AI 생성)</p>
+          <p>기본 명령: <code>/skills</code> (목록), <code>/run</code> (실행), <code>/create_skill</code> (계획·생성), <code>/rename_command</code> (명령어 변경)</p>
           <p>
             멘션·멤버 조회 기능을 쓰려면 Discord Developer Portal → <strong>Bot</strong> →
             <strong>Privileged Gateway Intents</strong>에서 <code>SERVER MEMBERS INTENT</code>,
@@ -225,12 +225,12 @@
           >
             <div class="form-grid-4">
               <label>
-                명령어 별칭
+                명령어 이름 (한글·영문·숫자·_-)
                 <input
                   v-model.trim="configDraft.command_name"
                   type="text"
                   maxlength="32"
-                  placeholder="예: welcome_msg"
+                  placeholder="예: 역할패널, welcome_msg"
                 />
               </label>
               <label>
